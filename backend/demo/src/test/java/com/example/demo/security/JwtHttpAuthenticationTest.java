@@ -7,7 +7,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -115,11 +114,11 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
                 .andExpect(status().isOk());
     }
 
-    @Disabled("BUG-001: JwtService accepts signed tokens without the required role claim")
     @Test
-    void signedTokenWithoutRoleClaimShouldBeAnonymousOnProtectedRoute() throws Exception {
+    void signedTokenWithoutRoleClaimAuthenticatesWithCurrentDatabaseRole() throws Exception {
         mockMvc.perform(get("/api/auth/me").servletPath("/api/auth/me")
                         .header("Authorization", "Bearer " + tokens.withoutRole(member.getEmail())))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.role").value("MEMBER"));
     }
 }

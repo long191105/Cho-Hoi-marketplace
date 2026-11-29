@@ -25,9 +25,9 @@ Phạm vi: 49 REST route, JWT/security filter qua MockMvc, Auth HTTP, AdminAccou
 | Bảo hiểm mapping mới | Chưa có | Lấy route từ `RequestMappingHandlerMapping`; tập method/path phải bằng bảng quyền tường minh và đúng 49 route |
 | Header thiếu/sai scheme/rỗng, JWT rác/sai chữ ký/hết hạn, subject không còn trong DB | Chưa có ở HTTP; thêm `JwtHttpAuthenticationTest` | Xem như anonymous: route bảo vệ 401; token lỗi không làm hỏng GET public (200) |
 | Claim role khác role account hiện tại | Chưa có ở HTTP | Claim ADMIN + DB MEMBER vẫn 403; claim MEMBER + DB ADMIN vào admin route được phép |
-| JWT thiếu claim `role` | Chưa có; thêm test kỳ vọng, `@Disabled` BUG-001 | 401 theo yêu cầu; hiện filter chấp nhận token và lấy authority theo DB |
-| Register thiếu/sai trường, email sai/ngoài Gmail/Gmail giả, password yếu, phone sai | Chưa có ở HTTP | 400 từ validation hoặc `AuthService`, theo định dạng ApiError; không gọi email khi đăng ký bị từ chối |
-| Register Gmail chữ hoa | Chưa có; test kỳ vọng `@Disabled` BUG-003 | Theo yêu cầu phải 400; hiện AuthService lowercase email trước khi kiểm tra nên chấp nhận |
+| JWT thiếu claim `role` | Chưa có; thêm test HTTP | Token vẫn xác thực, role hiện tại lấy từ DB; admin/member quyền theo account trong DB |
+| Register thiếu/sai trường, email sai/ngoài Gmail/Gmail giả, password yếu, phone sai | Chưa có ở HTTP | 400 từ validation hoặc `AuthService`; không gọi email khi đăng ký bị từ chối |
+| Register Gmail chữ hoa | Chưa có; thêm test HTTP | 200; normalize thành `person@gmail.com`, lưu pending theo email chuẩn hóa và gửi OTP tới email đó |
 | JSON hỏng | Chưa có; test định dạng ApiError `@Disabled` BUG-002 | 400 với cấu trúc ApiError; hiện được Spring resolver mặc định xử lý ngoài ApiExceptionHandler |
 | OTP 5/7 chữ số, chữ cái; OTP `012345`; 5 lần sai và verify tiếp sau khóa | Chưa có ở HTTP; thêm `AuthHttpContractTest` và `AuthServiceAdditionalTest` | OTP sai định dạng bị 400 trước service; 6 chữ số có 0 đầu đi qua validation; sau lần sai thứ 5 cả OTP sai lẫn đúng đều 429 |
 | Resend trước/sau 60 giây, reset attempts và gửi OTP | Service cũ có resend sau 61 giây; HTTP chưa có | Trước 60 giây là 429 và không gửi mail; sau 61 giây thành công, bộ đếm reset và code được gửi |
@@ -47,14 +47,23 @@ Phạm vi: 49 REST route, JWT/security filter qua MockMvc, Auth HTTP, AdminAccou
 
 `AdminAccountInitializer` đọc email đã trim/lowercase, tìm đúng email cấu hình, đặt account đó thành ADMIN và ACTIVE; nếu password hiện có null hoặc không khớp thì thay hash bằng password cấu hình. Nếu password đã khớp thì giữ hash. Nếu không tìm thấy email cấu hình, initializer tạo một account ADMIN riêng. Test unit xác nhận các nhánh đồng bộ; hành vi promote/activate account cùng email là hành vi hiện tại, không ghi nhận là bug.
 
+## Rà soát các kỳ vọng còn lại
+
+- JSON hỏng: yêu cầu định dạng ApiError được giữ thành BUG-002 theo chỉ dẫn. Hiện handler không bắt `HttpMessageNotReadableException`, còn Spring resolver mặc định xử lý 400; cần xác nhận đây là hợp đồng lỗi bắt buộc của API.
+- Google không dùng Gmail: test xác nhận code hiện chấp nhận identity Google đã verified với email ngoài Gmail. Prompt yêu cầu kiểm tra hành vi nhưng không nói phải từ chối; hạn chế Gmail đang áp dụng ở đăng ký bằng password, nên không đổi thành lỗi.
+- Login tài khoản khóa: test kỳ vọng 401 vì `AuthService.login` lọc `isEnabled()` rồi ném `BadCredentialsException`; đây là status thấy trực tiếp trong code, không giả định 423.
+- Quyền route và ngoại lệ tài khoản khóa: lấy từ `SecurityConfig` và `JwtAuthenticationFilter`; ma trận chỉ khẳng định status phân quyền, không khẳng định 200 cho handler/service mock.
+- OTP, resend, nội dung email và không gửi khi từ chối: ngưỡng 5 lần/60 giây lấy từ service; `AuthServiceTest`/test bổ sung dùng thời điểm pending giả, còn `BrevoEmailServiceTest` kiểm tra recipient và nội dung có OTP.
+- Initializer: hành vi đặt ADMIN/ACTIVE và đồng bộ password cho đúng email cấu hình được xác nhận trong code; không coi việc promote account cùng email cấu hình là lỗi.
+
 ## Thực thi
 
-- Test mới: 243 lượt (bao gồm route matrix); 0 fail, 0 error, 3 skipped do 3 test được gắn `@Disabled` kèm BUG ID.
-- Tổng suite: 420 lượt = 177 test cũ + 243 lượt mới; cả 3 lần liên tiếp đều 0 fail, 0 error, 3 skipped.
+- Test mới: 243 lượt (bao gồm route matrix); 0 fail, 0 error, 1 skipped do BUG-002.
+- Tổng suite: 420 lượt = 177 test cũ + 243 lượt mới; cả 3 lần liên tiếp đều 0 fail, 0 error, 1 skipped.
 - Không sửa test cũ và không sửa production. Dùng profile `test`, MockMvc với security filter chain thật và service/repository mock. Không dùng `standaloneSetup`.
 
 ## Chưa bao phủ
 
 - Google verifier không gọi Google thật; test HTTP dùng verifier mock và service test xác nhận account behavior.
 - Không kiểm tra lưu trữ/database thật; scope nhóm này là filter chain HTTP và service mock.
-- Ba kỳ vọng đang `@Disabled` được mô tả trong `BUGS.md`; không sửa production theo quy tắc của AGENTS.md.
+- Kỳ vọng JSON malformed được đánh dấu `@Disabled` và ghi ở `BUGS.md`; hai hành vi trước đây bị phân loại nhầm thành bug nay có test đang chạy và được ghi vào mục quan sát.

@@ -1609,9 +1609,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795948239.8484805,
-    "seen": 1795970114.0465665,
-    "ast_hash": "7162ac690cf5be9e849cfe4923c5f78a",
+    "mtime": 1795973258.325139,
+    "seen": 1795973360.2616599,
+    "ast_hash": "4a982cc65c0edfd1a6d37452d8df76c8",
     "semantic_hash": ""
   },
   "DB/README.md": {
@@ -2299,9 +2299,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/AuthHttpContractTest.java": {
-    "mtime": 1795972356.8336296,
-    "seen": 1795973054.6170678,
-    "ast_hash": "a11f32c65f025e5b291f35f0bba309c5",
+    "mtime": 1795973277.0255902,
+    "seen": 1795973360.244443,
+    "ast_hash": "487c976916b9b5d0e4ef23573ab4e8ae",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/security/AdminAccountInitializerTest.java": {
@@ -2311,9 +2311,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/security/JwtHttpAuthenticationTest.java": {
-    "mtime": 1795972633.280818,
-    "seen": 1795973054.6170678,
-    "ast_hash": "f060750e17f63d5db108af934f7c2261",
+    "mtime": 1795973265.5268772,
+    "seen": 1795973360.244443,
+    "ast_hash": "0620a8b5aa628653e2e737c7143dd2ce",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/security/SecurityRouteMatrixTest.java": {
@@ -2329,15 +2329,15 @@
     "semantic_hash": ""
   },
   "docs/test-reports/01-xac-thuc.md": {
-    "mtime": 1795972930.7766097,
-    "seen": 1795973054.6302283,
-    "ast_hash": "b5657d2ec0b1acd85a3f398d9f99477d",
+    "mtime": 1795973329.541396,
+    "seen": 1795973360.2616599,
+    "ast_hash": "b1694c5800867d2089fb1c92accee12f",
     "semantic_hash": ""
   },
   "docs/test-reports/BUGS.md": {
-    "mtime": 1795972944.8569372,
-    "seen": 1795973054.6302283,
-    "ast_hash": "140da7c683cb11e6d11c0e03a0642f3c",
+    "mtime": 1795973293.4954963,
+    "seen": 1795973360.2616599,
+    "ast_hash": "f336ce28f076681001fb7d726c0f91f9",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

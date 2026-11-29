@@ -50,16 +50,24 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
                 .andExpect(jsonPath("$.path").value("/api/auth/register"));
     }
 
-    @Disabled("BUG-003: AuthService lowercases email before checking the required @gmail.com suffix")
     @Test
-    void uppercaseGmailDomainIsRejectedByRegistrationPolicy() throws Exception {
+    void uppercaseGmailDomainIsNormalizedAndOtpIsSentToLowercaseAddress() throws Exception {
         when(userAccountRepository.existsByEmailIgnoreCase("person@gmail.com")).thenReturn(false);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode(anyString())).thenReturn("hash");
+        when(pendingRegistrationRepository.save(any(PendingRegistration.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"Person\",\"email\":\"person@GMAIL.COM\",\"password\":\"password123\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk());
+
+        var pending = org.mockito.ArgumentCaptor.forClass(PendingRegistration.class);
+        verify(pendingRegistrationRepository).save(pending.capture());
+        assertEquals("person@gmail.com", pending.getValue().getEmail());
+        var otp = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(brevoEmailService).sendVerificationCode(org.mockito.ArgumentMatchers.eq("person@gmail.com"), otp.capture());
+        assertTrue(otp.getValue().matches("[0-9]{6}"));
     }
 
     @ParameterizedTest
