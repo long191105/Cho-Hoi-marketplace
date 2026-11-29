@@ -83,6 +83,8 @@ Frontend trên Vercel không thể gọi backend qua `localhost`; URL đó trỏ
 
 Thay `<backend-render-url>` bằng hostname Render thật. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL` và tùy chọn `BREVO_FROM_NAME` trong **Environment** của backend Render. Biến frontend `VITE_API_BASE_URL` được đóng gói lúc build nên chỉ thêm biến là chưa đủ; cần deploy lại frontend.
 
+Mỗi tin đăng có đường dẫn chia sẻ dạng `https://<frontend-domain>/tin/<id>`. Quy tắc rewrite trong `frontend/vercel.json` giúp mở trực tiếp hoặc tải lại đường dẫn này vẫn trả về ứng dụng frontend; sau khi cập nhật cấu hình, hãy deploy lại frontend trên Vercel.
+
 ## Gọi thoại và video
 
 Mở một cuộc trò chuyện trong Hộp thư rồi chọn biểu tượng điện thoại hoặc camera. Cả hai người cần đăng nhập, đang mở Hộp thư và cho phép trình duyệt truy cập micro/camera; khi chạy ngoài `localhost`, frontend cần được phục vụ qua HTTPS. Người nhận đang trực tuyến sẽ thấy và nghe thông báo cuộc gọi đến; hộp gọi hiển thị trạng thái đổ chuông, đang kết nối và các nút nhận/từ chối. Tín hiệu cuộc gọi đi qua WebSocket đã xác thực, còn âm thanh/hình ảnh truyền trực tiếp giữa hai trình duyệt bằng WebRTC. Hộp thư lưu lịch sử cuộc gọi đã kết nối (kèm thời lượng) và thông báo khi cuộc gọi bị hủy, nhỡ, từ chối, người nhận bận hoặc ngoại tuyến; các thẻ có nút gọi lại. Cuộc gọi không được ghi âm/lưu trữ.

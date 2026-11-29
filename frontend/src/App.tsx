@@ -76,9 +76,20 @@ function withAppNavigationEntry(entry: AppNavigationEntry): Record<string, unkno
   return { ...stateRecord, [appNavigationKey]: entry }
 }
 
+function readListingIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/tin\/([^/]+)\/?$/)
+  if (!match) return null
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return null
+  }
+}
+
 export function App() {
   const [service] = useState(() => new MarketplaceService())
   const [categoryOptions, setCategoryOptions] = useState(categories)
+  const initialListingId = readListingIdFromPath(window.location.pathname)
   const initialNavigationEntry = readAppNavigationEntry(window.history.state)
   const loadListingDraft = useCallback(() => api.getListingDraft(), [])
   const saveListingDraft = useCallback((draft: ListingFormDraft) => api.saveListingDraft(draft), [])
@@ -105,15 +116,15 @@ export function App() {
   const [user, setUser] = useState<AuthUser | null>(() => api.readSession()?.user ?? null)
   const [apiState, setApiState] = useState<'connecting' | 'connected' | 'offline'>('connecting')
   const [apiError, setApiError] = useState('')
-  const [view, setView] = useState<AppView>(initialNavigationEntry?.view ?? 'home')
+  const [view, setView] = useState<AppView>(initialListingId ? 'detail' : initialNavigationEntry?.view ?? 'home')
   const [sellReturnView, setSellReturnView] = useState<AppView>(initialNavigationEntry?.sellReturnView ?? 'home')
   const [isEditingSavedDraft, setIsEditingSavedDraft] = useState(false)
   const [sellFormInstance, setSellFormInstance] = useState(0)
   const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.pathname.replace(/\/+$/, '') === '/admin')
-  const [previousView, setPreviousView] = useState<AppView>(initialNavigationEntry?.previousView ?? 'home')
-  const [selectedId, setSelectedId] = useState<string | null>(initialNavigationEntry?.selectedId ?? null)
+  const [previousView, setPreviousView] = useState<AppView>(initialListingId ? 'home' : initialNavigationEntry?.previousView ?? 'home')
+  const [selectedId, setSelectedId] = useState<string | null>(initialListingId ?? initialNavigationEntry?.selectedId ?? null)
   const [selectedListingSnapshot, setSelectedListingSnapshot] = useState<Listing | null>(null)
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialNavigationEntry?.selectedConversationId ?? null)
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialListingId ? null : initialNavigationEntry?.selectedConversationId ?? null)
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [notifications, setNotifications] = useState<UserNotification[]>([])
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0)
@@ -180,7 +191,25 @@ export function App() {
   }, [authNotice])
 
   useEffect(() => {
-    if (!readAppNavigationEntry(window.history.state)) {
+    const listingId = readListingIdFromPath(window.location.pathname)
+    const navigationEntry = readAppNavigationEntry(window.history.state)
+    if (listingId) {
+      const initialEntry: AppNavigationEntry = {
+        view: 'detail',
+        selectedId: listingId,
+        selectedConversationId: null,
+        previousView: 'home',
+        sellReturnView: 'home',
+        depth: 0,
+      }
+      window.history.replaceState(withAppNavigationEntry(initialEntry), '', window.location.href)
+    } else if (navigationEntry?.view === 'detail' && navigationEntry.selectedId) {
+      window.history.replaceState(
+        withAppNavigationEntry(navigationEntry),
+        '',
+        `/tin/${encodeURIComponent(navigationEntry.selectedId)}`,
+      )
+    } else if (!navigationEntry) {
       const initialEntry: AppNavigationEntry = {
         view: 'home',
         selectedId: null,
@@ -194,13 +223,21 @@ export function App() {
 
     function restoreNavigation(event: PopStateEvent) {
       const adminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin'
+      const listingId = readListingIdFromPath(window.location.pathname)
       setIsAdminRoute(adminRoute)
       const entry = readAppNavigationEntry(event.state)
+      if (!listingId && entry?.view === 'detail' && entry.selectedId) {
+        window.history.replaceState(
+          withAppNavigationEntry(entry),
+          '',
+          `/tin/${encodeURIComponent(entry.selectedId)}`,
+        )
+      }
       if (!adminRoute) {
-        setView(entry?.view ?? 'home')
-        setSelectedId(entry?.selectedId ?? null)
-        setSelectedConversationId(entry?.selectedConversationId ?? null)
-        setPreviousView(entry?.previousView ?? 'home')
+        setView(listingId ? 'detail' : entry?.view ?? 'home')
+        setSelectedId(listingId ?? entry?.selectedId ?? null)
+        setSelectedConversationId(listingId ? null : entry?.selectedConversationId ?? null)
+        setPreviousView(listingId ? 'home' : entry?.previousView ?? 'home')
         setSellReturnView(entry?.sellReturnView ?? 'home')
       }
       window.scrollTo({ top: 0, behavior: 'auto' })
@@ -270,6 +307,23 @@ export function App() {
     void connectToBackend()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (apiState !== 'connected' || view !== 'detail' || !selectedId || selectedListing) return
+
+    let active = true
+    void api.getListing(selectedId).then((listing) => {
+      if (active) setSelectedListingSnapshot(listing)
+    }).catch((error: unknown) => {
+      if (!active) return
+      console.error('Không thể tải tin đăng được mở trực tiếp.', error)
+      setNotice(error instanceof MarketplaceApiError && error.status === 404
+        ? 'Tin đăng không tồn tại hoặc không còn công khai.'
+        : error instanceof Error ? error.message : 'Không thể tải tin đăng.')
+    })
+
+    return () => { active = false }
+  }, [apiState, selectedId, selectedListing, view])
 
   useEffect(() => {
     if (apiState !== 'offline') return
@@ -451,7 +505,9 @@ export function App() {
       sellReturnView: targetSellReturnView,
       depth: historyMode === 'replace' ? currentEntry.depth : currentEntry.depth + 1,
     }
-    const url = window.location.pathname.replace(/\/+$/, '') === '/admin' ? '/' : window.location.href
+    const url = targetView === 'detail' && targetSelectedId
+      ? `/tin/${encodeURIComponent(targetSelectedId)}`
+      : '/'
     const state = withAppNavigationEntry(entry)
     if (historyMode === 'replace') window.history.replaceState(state, '', url)
     else window.history.pushState(state, '', url)

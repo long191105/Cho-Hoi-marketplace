@@ -8,7 +8,8 @@ ALTER TABLE reports
     ADD COLUMN IF NOT EXISTS resolution_reason TEXT;
 
 ALTER TABLE user_notifications
-    DROP CONSTRAINT IF EXISTS chk_user_notifications_type;
+    DROP CONSTRAINT IF EXISTS chk_user_notifications_type,
+    DROP CONSTRAINT IF EXISTS user_notifications_notification_type_check;
 
 ALTER TABLE user_notifications
     ADD CONSTRAINT chk_user_notifications_type

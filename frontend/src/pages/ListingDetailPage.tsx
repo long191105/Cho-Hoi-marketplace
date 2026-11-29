@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Heart, MapPin, MessageCircle, Phone, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck } from 'lucide-react'
 import type { Listing } from '../domain/Listing'
 import { ListingCard } from '../components/ListingCard'
 import { ReportButton } from '../components/ReportButton'
@@ -25,6 +25,7 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
   const [phone, setPhone] = useState('')
   const [phoneError, setPhoneError] = useState('')
   const [isLoadingPhone, setIsLoadingPhone] = useState(false)
+  const [shareMessage, setShareMessage] = useState('')
   const [activeImage, setActiveImage] = useState(0)
   const gallery = listing.images
   const conditionSpec = listing.specs.find((spec) => spec === 'Hàng mới' || spec === 'Đã sử dụng')
@@ -43,6 +44,23 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
       setPhoneError(error instanceof Error ? error.message : 'Không thể lấy số điện thoại người bán.')
     } finally {
       setIsLoadingPhone(false)
+    }
+  }
+
+  async function shareListing() {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: listing.title, text: `Xem tin đăng: ${listing.title}`, url })
+        setShareMessage('Đã mở tùy chọn chia sẻ.')
+        return
+      }
+      await navigator.clipboard.writeText(url)
+      setShareMessage('Đã sao chép đường dẫn tin đăng.')
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      console.error('Không thể chia sẻ tin đăng.', error)
+      setShareMessage('Không thể chia sẻ. Hãy sao chép đường dẫn trên thanh địa chỉ.')
     }
   }
 
@@ -82,6 +100,8 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
             {currentUserId !== listing.sellerId
               ? <button className="contact-chat" onClick={onContact}><MessageCircle size={18} /> Chat với người bán</button>
               : <span className="contact-chat-owner">Đây là tin đăng của bạn</span>}
+            <button type="button" className="detail-save" onClick={() => void shareListing()}><Share2 size={17} /> Chia sẻ tin này</button>
+            {shareMessage && <span role="status">{shareMessage}</span>}
             <button className={`detail-save ${saved ? 'detail-save-active' : ''}`} onClick={() => onToggleSaved(listing.id)}><Heart size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Đã lưu tin' : 'Lưu tin này'}</button>
           </div>
           <ReportButton
