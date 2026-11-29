@@ -2233,15 +2233,15 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/support/AbstractSecuredMvcTest.java": {
-    "mtime": 1795969806.157715,
-    "seen": 1795970114.0303388,
-    "ast_hash": "8e7c9e9ed1419fdc9431b418f963c0ea",
+    "mtime": 1795972169.658467,
+    "seen": 1795973054.6180692,
+    "ast_hash": "7fed71a3ed9a58d54195fa787fc01853",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/support/JwtTestTokens.java": {
-    "mtime": 1795969722.0293074,
-    "seen": 1795970114.0303388,
-    "ast_hash": "e9e1966b56bd385c8ef574d153e79f40",
+    "mtime": 1795971724.3098514,
+    "seen": 1795973054.6180692,
+    "ast_hash": "5c75ebb26e6fe814534d4373cbff6ce0",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/support/TestDataFactory.java": {
@@ -2293,9 +2293,51 @@
     "semantic_hash": ""
   },
   "docs/test-reports/00b-ha-tang.md": {
-    "mtime": 1795970850.7574804,
-    "seen": 1795970876.567808,
-    "ast_hash": "12421c2d1a406885c027f86d18b81d98",
+    "mtime": 1795970903.968779,
+    "seen": 1795973054.6302283,
+    "ast_hash": "3bc61b2a3ed33c82c40a2bb012746151",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/AuthHttpContractTest.java": {
+    "mtime": 1795972356.8336296,
+    "seen": 1795973054.6170678,
+    "ast_hash": "a11f32c65f025e5b291f35f0bba309c5",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/security/AdminAccountInitializerTest.java": {
+    "mtime": 1795971904.6916475,
+    "seen": 1795973054.6170678,
+    "ast_hash": "1c08a3d65b7141fab56b81a9de191b6b",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/security/JwtHttpAuthenticationTest.java": {
+    "mtime": 1795972633.280818,
+    "seen": 1795973054.6170678,
+    "ast_hash": "f060750e17f63d5db108af934f7c2261",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/security/SecurityRouteMatrixTest.java": {
+    "mtime": 1795971803.3295164,
+    "seen": 1795973054.6170678,
+    "ast_hash": "9ef8abb1361255aa0d9aafc360f2c0c3",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/service/AuthServiceAdditionalTest.java": {
+    "mtime": 1795971884.7356062,
+    "seen": 1795973054.6170678,
+    "ast_hash": "ba83cb9dbd8e98ea1d574135551b3194",
+    "semantic_hash": ""
+  },
+  "docs/test-reports/01-xac-thuc.md": {
+    "mtime": 1795972930.7766097,
+    "seen": 1795973054.6302283,
+    "ast_hash": "b5657d2ec0b1acd85a3f398d9f99477d",
+    "semantic_hash": ""
+  },
+  "docs/test-reports/BUGS.md": {
+    "mtime": 1795972944.8569372,
+    "seen": 1795973054.6302283,
+    "ast_hash": "140da7c683cb11e6d11c0e03a0642f3c",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

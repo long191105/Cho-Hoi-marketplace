@@ -61,6 +61,16 @@ public class JwtTestTokens {
                 .expiration(Date.from(Instant.now().plusSeconds(300))).signWith(signingKey).compact();
     }
 
+    public String withRole(String email, String role) {
+        return Jwts.builder().subject(email).claim("role", role).issuedAt(new Date())
+                .expiration(Date.from(Instant.now().plusSeconds(300))).signWith(signingKey).compact();
+    }
+
+    public String withoutRole(String email) {
+        return Jwts.builder().subject(email).issuedAt(new Date())
+                .expiration(Date.from(Instant.now().plusSeconds(300))).signWith(signingKey).compact();
+    }
+
     public String member() {
         return valid(TestDataFactory.member());
     }
