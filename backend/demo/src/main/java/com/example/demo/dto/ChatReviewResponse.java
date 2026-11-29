@@ -21,7 +21,7 @@ public record ChatReviewResponse(
                 review.getId().toString(),
                 review.getReviewer().getId().toString(),
                 review.getReviewer().getFullName(),
-                review.getConversation().getListing().getTitle(),
+                review.getListing().getTitle(),
                 review.getRating(),
                 review.getComment(),
                 review.getTags(),

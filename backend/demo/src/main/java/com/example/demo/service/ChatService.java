@@ -27,12 +27,14 @@ import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ChatMessage;
 import com.example.demo.model.ChatMessageType;
 import com.example.demo.model.ChatReview;
+import com.example.demo.model.ChatSale;
 import com.example.demo.model.Listing;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
 import com.example.demo.repository.ChatConversationRepository;
 import com.example.demo.repository.ChatMessageRepository;
 import com.example.demo.repository.ChatReviewRepository;
+import com.example.demo.repository.ChatSaleRepository;
 import com.example.demo.repository.ListingRepository;
 import com.example.demo.repository.UserAccountRepository;
 
@@ -42,6 +44,7 @@ public class ChatService {
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatReviewRepository reviewRepository;
+    private final ChatSaleRepository saleRepository;
     private final ListingRepository listingRepository;
     private final UserAccountRepository userAccountRepository;
     private final CurrentUserService currentUserService;
@@ -51,6 +54,7 @@ public class ChatService {
             ChatConversationRepository conversationRepository,
             ChatMessageRepository messageRepository,
             ChatReviewRepository reviewRepository,
+            ChatSaleRepository saleRepository,
             ListingRepository listingRepository,
             UserAccountRepository userAccountRepository,
             CurrentUserService currentUserService,
@@ -58,6 +62,7 @@ public class ChatService {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.reviewRepository = reviewRepository;
+        this.saleRepository = saleRepository;
         this.listingRepository = listingRepository;
         this.userAccountRepository = userAccountRepository;
         this.currentUserService = currentUserService;
@@ -69,7 +74,7 @@ public class ChatService {
         UserAccount user = currentUserService.requireUser();
         return conversationRepository.findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(user.getId(), user.getId())
                 .stream()
-                .map(conversation -> toResponse(conversation, user))
+                .map(conversation -> toResponse(conversation, user, true))
                 .toList();
     }
 
@@ -84,9 +89,14 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bạn không thể tự bắt đầu cuộc trò chuyện với tin đăng của mình.");
         }
 
-        ChatConversation conversation = conversationRepository.findByListingIdAndBuyerId(listingId, buyer.getId())
-                .orElseGet(() -> conversationRepository.save(new ChatConversation(listing, buyer, seller)));
-        return toResponse(conversation, buyer);
+        Long firstUserId = Math.min(buyer.getId(), seller.getId());
+        Long secondUserId = Math.max(buyer.getId(), seller.getId());
+        ChatConversation conversation = conversationRepository.findByUser1IdAndUser2Id(firstUserId, secondUserId)
+                .orElseGet(() -> new ChatConversation(listing, buyer, seller));
+        conversation.setListing(listing);
+        conversation.touch();
+        conversation = conversationRepository.save(conversation);
+        return toResponse(conversation, buyer, false);
     }
 
     @Transactional
@@ -191,7 +201,7 @@ public class ChatService {
     public ChatConversationResponse confirmSale(Long conversationId) {
         UserAccount seller = currentUserService.requireUser();
         ChatConversation conversation = requireParticipant(conversationId, seller);
-        if (!conversation.getSeller().getId().equals(seller.getId())) {
+        if (!conversation.getListing().getSeller().getId().equals(seller.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ người đăng tin mới có thể xác nhận đã bán.");
         }
         Listing listing = listingRepository.findByIdForUpdate(conversation.getListing().getId())
@@ -199,12 +209,13 @@ public class ChatService {
         if (!listing.getSeller().getId().equals(seller.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không phải người đăng tin này.");
         }
-        if (conversation.getSaleConfirmedAt() != null || listing.getStatus() != ListingStatus.ACTIVE) {
+        if (saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId())
+                || listing.getStatus() != ListingStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tin đăng đã được bán hoặc không còn hiển thị.");
         }
         listing.changeStatus(ListingStatus.SOLD, null);
-        conversation.confirmSale();
-        return toResponse(conversation, seller);
+        saleRepository.save(new ChatSale(conversation, listing));
+        return toResponse(conversation, seller, false);
     }
 
     @Transactional(readOnly = true)
@@ -219,7 +230,8 @@ public class ChatService {
         Instant unlockAt = Instant.now().minus(Duration.ofHours(48));
         return reviewRepository.findByRevieweeIdOrderByCreatedAtDesc(userId).stream()
                 .filter(review -> !review.getCreatedAt().isAfter(unlockAt)
-                        || reviewRepository.countByConversationId(review.getConversation().getId()) == 2)
+                        || reviewRepository.countByConversationIdAndListingId(
+                                review.getConversation().getId(), review.getListing().getId()) == 2)
                 .map(ChatReviewResponse::from)
                 .toList();
     }
@@ -228,22 +240,25 @@ public class ChatService {
     public ChatReviewStatusResponse submitReview(Long conversationId, ChatReviewRequest request) {
         UserAccount reviewer = currentUserService.requireUser();
         ChatConversation conversation = requireParticipant(conversationId, reviewer);
-        if (conversation.getSaleConfirmedAt() == null) {
+        Listing listing = conversation.getListing();
+        if (!saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ có thể đánh giá sau khi người bán xác nhận đã bán trong cuộc trò chuyện này.");
         }
-        if (reviewRepository.findByConversationIdAndReviewerId(conversationId, reviewer.getId()).isPresent()) {
+        if (reviewRepository.findByConversationIdAndListingIdAndReviewerId(
+                conversationId, listing.getId(), reviewer.getId()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bạn đã gửi đánh giá cho giao dịch này.");
         }
 
-        boolean isSeller = conversation.getSeller().getId().equals(reviewer.getId());
+        boolean isSeller = listing.getSeller().getId().equals(reviewer.getId());
         int rating = request.rating();
         List<String> tags = request.tags() == null ? List.of() : new ArrayList<>(request.tags());
         List<String> images = request.images() == null ? List.of() : new ArrayList<>(request.images());
         String comment = request.comment() == null ? "" : request.comment().trim();
         validateReview(isSeller, rating, comment, tags, images);
-        UserAccount reviewee = isSeller ? conversation.getBuyer() : conversation.getSeller();
+        UserAccount reviewee = otherParticipant(conversation, reviewer);
         reviewRepository.save(new ChatReview(
                 conversation,
+                listing,
                 reviewer,
                 reviewee,
                 rating,
@@ -254,9 +269,11 @@ public class ChatService {
     }
 
     private ChatReviewStatusResponse toReviewStatus(ChatConversation conversation, UserAccount reviewer) {
-        boolean eligible = conversation.getSaleConfirmedAt() != null;
+        Listing listing = conversation.getListing();
+        boolean eligible = saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId());
         List<ChatReview> reviews = eligible
-                ? reviewRepository.findByConversationIdOrderByCreatedAtAsc(conversation.getId())
+                ? reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(
+                        conversation.getId(), listing.getId())
                 : List.of();
         ChatReview ownReview = reviews.stream()
                 .filter(review -> review.getReviewer().getId().equals(reviewer.getId()))
@@ -443,17 +460,23 @@ public class ChatService {
         return conversation;
     }
 
-    private ChatConversationResponse toResponse(ChatConversation conversation, UserAccount currentUser) {
+    private ChatConversationResponse toResponse(
+            ChatConversation conversation,
+            UserAccount currentUser,
+            boolean preferLastMessageProduct) {
         UserAccount participant = conversation.getBuyer().getId().equals(currentUser.getId())
                 ? conversation.getSeller()
                 : conversation.getBuyer();
-        String lastMessage = messageRepository.findFirstByConversationIdOrderBySentAtDesc(conversation.getId())
-                .map(ChatMessage::getContent)
-                .orElse("");
+        var latestMessage = messageRepository.findFirstByConversationIdOrderBySentAtDesc(conversation.getId());
+        String lastMessage = latestMessage.map(ChatMessage::getContent).orElse("");
         long unreadCount = messageRepository.countUnreadByConversationAndUser(
                 conversation.getId(),
                 currentUser.getId());
-        Listing listing = conversation.getListing();
+        Listing listing = preferLastMessageProduct
+                ? latestMessage.map(ChatMessage::getListing)
+                        .filter(java.util.Objects::nonNull)
+                        .orElse(conversation.getListing())
+                : conversation.getListing();
         return new ChatConversationResponse(
                 conversation.getId().toString(),
                 listing.getId().toString(),
@@ -467,8 +490,8 @@ public class ChatService {
                 lastMessage,
                 conversation.getUpdatedAt(),
                 unreadCount,
-                conversation.getSeller().getId().equals(currentUser.getId()),
-                conversation.getSaleConfirmedAt() != null,
+                listing.getSeller().getId().equals(currentUser.getId()),
+                saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId()),
                 listing.getStatus() == ListingStatus.SOLD);
     }
 

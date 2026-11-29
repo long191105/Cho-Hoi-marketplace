@@ -28,6 +28,7 @@ import com.example.demo.model.UserRole;
 import com.example.demo.repository.ChatConversationRepository;
 import com.example.demo.repository.ChatMessageRepository;
 import com.example.demo.repository.ChatReviewRepository;
+import com.example.demo.repository.ChatSaleRepository;
 import com.example.demo.repository.ListingRepository;
 import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.dto.ChatReviewRequest;
@@ -55,6 +56,9 @@ class ChatServiceTest {
     private ChatReviewRepository reviewRepository;
 
     @Mock
+    private ChatSaleRepository saleRepository;
+
+    @Mock
     private ListingRepository listingRepository;
 
     @Mock
@@ -78,6 +82,7 @@ class ChatServiceTest {
                 conversationRepository,
                 messageRepository,
                 reviewRepository,
+                saleRepository,
                 listingRepository,
                 userAccountRepository,
                 currentUserService,
@@ -105,10 +110,10 @@ class ChatServiceTest {
     }
 
     @Test
-    void opensOneConversationForTheBuyerAndListing() {
+    void opensConversationByCanonicalUserPair() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(listingRepository.findById(22L)).thenReturn(Optional.of(listing));
-        when(conversationRepository.findByListingIdAndBuyerId(22L, 11L)).thenReturn(Optional.empty());
+        when(conversationRepository.findByUser1IdAndUser2Id(11L, 12L)).thenReturn(Optional.empty());
         when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(invocation -> {
             ChatConversation saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 31L);
@@ -149,17 +154,70 @@ class ChatServiceTest {
     }
 
     @Test
-    void reusesAnExistingConversationForTheSameBuyerAndListing() {
+    void reusesTheSameConversationForAnotherListingBetweenTheSameUsers() {
+        Listing secondListing = new Listing(
+                "Tai nghe",
+                "Điện tử",
+                BigDecimal.valueOf(500),
+                ListingCondition.USED,
+                "TP. Hồ Chí Minh",
+                null,
+                "https://example.com/headphones.jpg",
+                "Tran Mai",
+                "TM",
+                "Mô tả tai nghe.",
+                false,
+                "",
+                seller);
+        secondListing.changeStatus(ListingStatus.ACTIVE, null);
+        ReflectionTestUtils.setField(secondListing, "id", 23L);
         when(currentUserService.requireUser()).thenReturn(buyer);
-        when(listingRepository.findById(22L)).thenReturn(Optional.of(listing));
-        when(conversationRepository.findByListingIdAndBuyerId(22L, 11L)).thenReturn(Optional.of(conversation));
+        when(listingRepository.findById(23L)).thenReturn(Optional.of(secondListing));
+        when(conversationRepository.findByUser1IdAndUser2Id(11L, 12L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.save(conversation)).thenReturn(conversation);
         when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L)).thenReturn(Optional.empty());
         when(messageRepository.countUnreadByConversationAndUser(31L, 11L)).thenReturn(0L);
 
-        var response = chatService.openForListing(22L);
+        var response = chatService.openForListing(23L);
 
         assertEquals("31", response.id());
-        verify(conversationRepository, never()).save(any(ChatConversation.class));
+        assertEquals("23", response.listingId());
+        assertEquals(secondListing, conversation.getListing());
+        verify(conversationRepository).save(conversation);
+    }
+
+    @Test
+    void inboxDefaultsToTheProductOfTheLastSentMessage() {
+        Listing openedProduct = new Listing(
+                "Tai nghe",
+                "Điện tử",
+                BigDecimal.valueOf(500),
+                ListingCondition.USED,
+                "TP. Hồ Chí Minh",
+                null,
+                "https://example.com/headphones.jpg",
+                "Tran Mai",
+                "TM",
+                "Mô tả tai nghe.",
+                false,
+                "",
+                seller);
+        openedProduct.changeStatus(ListingStatus.ACTIVE, null);
+        ReflectionTestUtils.setField(openedProduct, "id", 23L);
+        conversation.setListing(openedProduct);
+        ChatMessage latestMessage = new ChatMessage(conversation, seller, "Tin nhắn về máy ảnh");
+        ReflectionTestUtils.setField(latestMessage, "listing", listing);
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(11L, 11L))
+                .thenReturn(List.of(conversation));
+        when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L))
+                .thenReturn(Optional.of(latestMessage));
+        when(messageRepository.countUnreadByConversationAndUser(31L, 11L)).thenReturn(0L);
+
+        var response = chatService.listConversations().get(0);
+
+        assertEquals("22", response.listingId());
+        assertEquals("Máy ảnh cần trao đổi", response.listingTitle());
     }
 
     @Test
@@ -177,6 +235,7 @@ class ChatServiceTest {
         assertEquals("45", response.id());
         assertEquals("Chào bạn!", response.content());
         assertEquals("11", response.senderId());
+        assertEquals("22", response.productId());
         verify(conversationRepository).save(conversation);
         verify(notificationService).notifyNewMessage(seller, conversation, buyer, "Chào bạn!");
     }
@@ -409,13 +468,14 @@ class ChatServiceTest {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
         when(listingRepository.findByIdForUpdate(22L)).thenReturn(Optional.of(listing));
+        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(false, true);
         when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L)).thenReturn(Optional.empty());
         when(messageRepository.countUnreadByConversationAndUser(31L, 12L)).thenReturn(0L);
 
         var response = chatService.confirmSale(31L);
 
         assertEquals(ListingStatus.SOLD, listing.getStatus());
-        assertTrue(conversation.getSaleConfirmedAt() != null);
+        verify(saleRepository).save(any(com.example.demo.model.ChatSale.class));
         assertTrue(response.saleConfirmed());
         assertTrue(response.currentUserIsSeller());
 
@@ -434,16 +494,16 @@ class ChatServiceTest {
                 () -> chatService.submitReview(31L, new ChatReviewRequest(5, "Tốt", List.of("Mô tả đúng thực tế"), List.of())));
         assertEquals(HttpStatus.CONFLICT, beforeSale.getStatusCode());
 
-        conversation.confirmSale();
+        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
         AtomicReference<ChatReview> savedReview = new AtomicReference<>();
-        when(reviewRepository.findByConversationIdAndReviewerId(31L, 11L)).thenReturn(Optional.empty());
+        when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L)).thenReturn(Optional.empty());
         when(reviewRepository.save(any(ChatReview.class))).thenAnswer(invocation -> {
             ChatReview review = invocation.getArgument(0);
             ReflectionTestUtils.setField(review, "id", 61L);
             savedReview.set(review);
             return review;
         });
-        when(reviewRepository.findByConversationIdOrderByCreatedAtAsc(31L)).thenAnswer(invocation ->
+        when(reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(31L, 22L)).thenAnswer(invocation ->
                 savedReview.get() == null ? List.of() : List.of(savedReview.get()));
 
         var status = chatService.submitReview(
@@ -525,8 +585,8 @@ class ChatServiceTest {
     void rejectsReviewRatingsOutsideOneToFive(int rating) {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
-        when(reviewRepository.findByConversationIdAndReviewerId(31L, 11L)).thenReturn(Optional.empty());
-        conversation.confirmSale();
+        when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L)).thenReturn(Optional.empty());
+        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,

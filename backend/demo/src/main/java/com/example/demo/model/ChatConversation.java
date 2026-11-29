@@ -17,8 +17,8 @@ import jakarta.persistence.UniqueConstraint;
 @Table(
         name = "chat_conversations",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_chat_conversation_listing_buyer",
-                columnNames = {"listing_id", "buyer_id"}))
+                name = "uk_chat_conversation_user_pair",
+                columnNames = {"user_1_id", "user_2_id"}))
 public class ChatConversation {
 
     @Id
@@ -37,14 +37,17 @@ public class ChatConversation {
     @JoinColumn(name = "seller_id", nullable = false)
     private UserAccount seller;
 
+    @Column(name = "user_1_id", nullable = false)
+    private Long user1Id;
+
+    @Column(name = "user_2_id", nullable = false)
+    private Long user2Id;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
-
-    @Column(name = "sale_confirmed_at")
-    private Instant saleConfirmedAt;
 
     protected ChatConversation() {
     }
@@ -53,6 +56,8 @@ public class ChatConversation {
         this.listing = listing;
         this.buyer = buyer;
         this.seller = seller;
+        this.user1Id = Math.min(buyer.getId(), seller.getId());
+        this.user2Id = Math.max(buyer.getId(), seller.getId());
     }
 
     public Long getId() {
@@ -71,17 +76,12 @@ public class ChatConversation {
         return seller;
     }
 
+    public void setListing(Listing listing) {
+        this.listing = listing;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
-    }
-
-    public Instant getSaleConfirmedAt() {
-        return saleConfirmedAt;
-    }
-
-    public void confirmSale() {
-        saleConfirmedAt = Instant.now();
-        touch();
     }
 
     public void touch() {

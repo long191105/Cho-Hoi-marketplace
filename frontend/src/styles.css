@@ -908,7 +908,8 @@ img { display: block; max-width: 100%; }
 .chat-header-actions button { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; color: #9948d8; cursor: pointer; }
 .chat-header-actions button:hover:not(:disabled) { background: #f5eefb; color: #7632b5; }
 .chat-header-actions button:disabled { cursor: wait; opacity: .55; }
-.chat-product-card { display: flex; align-items: center; gap: 9px; margin: 12px 14px 0; padding: 8px; border: 1px solid #edeee7; border-radius: 4px; background: #fcfcf8; text-align: left; }
+.chat-product-card { position: sticky; top: 0; z-index: 2; display: flex; flex: 0 0 auto; align-items: center; gap: 9px; margin: 12px 14px 0; padding: 8px; border: 1px solid #edeee7; border-radius: 4px; background: #fcfcf8; text-align: left; animation: chat-product-context-change .2s ease-out; transition: background-color .18s ease, border-color .18s ease; }
+@keyframes chat-product-context-change { from { opacity: .65; transform: translateY(-2px); } to { opacity: 1; transform: translateY(0); } }
 .chat-product-card:hover { border-color: #c8d3bf; }
 .chat-product-card > img { width: 42px; height: 38px; border-radius: 3px; object-fit: cover; }
 .chat-product-card > span:nth-child(2) { display: grid; gap: 3px; }
@@ -959,6 +960,11 @@ img { display: block; max-width: 100%; }
 .chat-published-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .chat-published-tags span { padding: 3px 6px; font-size: 8px; }
 .chat-messages { display: flex; max-height: 380px; flex: 1; flex-direction: column; align-items: flex-start; gap: 12px; overflow-y: auto; padding: 17px 20px; }
+.chat-message-group { display: grid; width: 100%; gap: 7px; }
+.chat-message-row { display: flex; width: 100%; align-items: flex-start; }
+.chat-product-divider { display: flex; justify-content: center; padding: 3px 0; color: #899081; font-size: 10px; }
+.chat-product-divider span { padding: 5px 9px; border: 1px solid #e8ebdf; border-radius: 999px; background: #fbfcf8; }
+.chat-product-divider strong { color: #607751; font-weight: 700; }
 .message-date { align-self: center; margin: 2px 0 8px; color: #a0a59b; font-size: 10px; }
 .message-bubble { position: relative; max-width: min(75%, 360px); padding: 10px 12px 17px; border-radius: 3px 10px 10px 10px; color: #53604f; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
 .message-incoming { background: #f1f2eb; }
