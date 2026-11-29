@@ -125,4 +125,30 @@ class ListingDraftServiceTest {
         verify(listingDraftRepository).deleteBySellerId(8L);
         org.mockito.Mockito.verify(listingDraftRepository, org.mockito.Mockito.never()).deleteBySellerId(7L);
     }
+
+    @Test
+    void savingDraftAgainOverwritesExistingDraftForTheSameSeller() {
+        ListingDraftRequest firstRequest = draftRequest("First title");
+        ListingDraftRequest secondRequest = draftRequest("Replacement title");
+        when(currentUserService.requireUser()).thenReturn(seller);
+        when(listingDraftRepository.findBySellerId(7L)).thenReturn(Optional.empty());
+
+        listingDraftService.saveCurrentDraft(firstRequest);
+        ArgumentCaptor<ListingDraft> firstSave = ArgumentCaptor.forClass(ListingDraft.class);
+        verify(listingDraftRepository).save(firstSave.capture());
+
+        when(listingDraftRepository.findBySellerId(7L)).thenReturn(Optional.of(firstSave.getValue()));
+        listingDraftService.saveCurrentDraft(secondRequest);
+
+        ArgumentCaptor<ListingDraft> saves = ArgumentCaptor.forClass(ListingDraft.class);
+        verify(listingDraftRepository, org.mockito.Mockito.times(2)).save(saves.capture());
+        assertEquals(secondRequest.title(), listingDraftService.getCurrentDraft().title());
+        assertEquals(seller, ReflectionTestUtils.getField(saves.getAllValues().getLast(), "seller"));
+    }
+
+    private static ListingDraftRequest draftRequest(String title) {
+        return new ListingDraftRequest(
+                title, null, null, null, null, null, null, null, null, null, null, null,
+                false, false, List.of(), null, 1);
+    }
 }
