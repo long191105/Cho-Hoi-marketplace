@@ -13,9 +13,9 @@
     "semantic_hash": "ab50dd89da7da2346b28003352eeeeeb"
   },
   "backend/demo/pom.xml": {
-    "mtime": 1795969720.5283973,
-    "seen": 1795970114.0303388,
-    "ast_hash": "274da32ba20dd82d04ecbe54b4f4ef55",
+    "mtime": 1795970696.732174,
+    "seen": 1795970876.5334568,
+    "ast_hash": "7f55ea37008416b3693a69bec0528277",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/DemoApplication.java": {
@@ -2284,6 +2284,18 @@
     "mtime": 1795800097.4051025,
     "seen": 1795970114.0480788,
     "ast_hash": "e9f9b59c1f82f2b9a3f6b2c44130d249",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/security/SurefireTestProfileSafetyTest.java": {
+    "mtime": 1795970707.4144812,
+    "seen": 1795970876.5442169,
+    "ast_hash": "7d50c0ce35928ffa9800a7bc9da5f82e",
+    "semantic_hash": ""
+  },
+  "docs/test-reports/00b-ha-tang.md": {
+    "mtime": 1795970850.7574804,
+    "seen": 1795970876.567808,
+    "ast_hash": "12421c2d1a406885c027f86d18b81d98",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
