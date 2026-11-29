@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -145,5 +148,54 @@ class UserNotificationServiceTest {
         assertEquals(UserNotificationType.REPORT_STATUS, notification.getType());
         assertEquals("Báo cáo vi phạm đã được tiếp nhận", notification.getTitle());
         assertEquals("12", notification.getTargetId());
+    }
+
+    @Test
+    void notificationFeedIsScopedToAuthenticatedRecipient() {
+        UserAccount other = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(other, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(other);
+        org.mockito.Mockito.when(notificationRepository.findTop100ByRecipientIdOrderByCreatedAtDesc(8L))
+                .thenReturn(List.of());
+
+        var feed = notificationService.listForCurrentUser();
+
+        assertEquals(List.of(), feed.notifications());
+        verify(notificationRepository).countByRecipientIdAndReadAtIsNull(8L);
+        verify(notificationRepository, org.mockito.Mockito.never()).findTop100ByRecipientIdOrderByCreatedAtDesc(7L);
+    }
+
+    @Test
+    void recipientCannotReadAnotherUsersNotification() {
+        UserAccount other = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(other, "id", 8L);
+        UserNotification notificationA = new UserNotification(
+                seller, UserNotificationType.NEW_MESSAGE, "Private title", "Private message", "31");
+        when(currentUserService.requireUser()).thenReturn(other);
+        org.mockito.Mockito.when(notificationRepository.findByIdAndRecipientId(501L, 8L))
+                .thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class, () -> notificationService.markRead(501L));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(null, notificationA.getReadAt());
+        assertEquals("Private message", notificationA.getDetail());
+        verify(notificationRepository, org.mockito.Mockito.never()).save(notificationA);
+        verify(notificationRepository, org.mockito.Mockito.never()).findByIdAndRecipientId(501L, 7L);
+    }
+
+    @Test
+    void markAllReadOnlyTargetsTheAuthenticatedRecipient() {
+        UserAccount other = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(other, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(other);
+
+        notificationService.markAllRead();
+
+        verify(notificationRepository).markUnreadAsReadByRecipient(
+                org.mockito.ArgumentMatchers.eq(8L), org.mockito.ArgumentMatchers.any(java.time.Instant.class));
+        verify(notificationRepository, org.mockito.Mockito.never()).markUnreadAsReadByRecipient(
+                org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.any(java.time.Instant.class));
     }
 }

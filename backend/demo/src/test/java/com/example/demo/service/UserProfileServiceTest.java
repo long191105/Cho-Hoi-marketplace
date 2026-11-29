@@ -125,6 +125,21 @@ class UserProfileServiceTest {
 
         assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
         verify(userAccountRepository, never()).save(any(UserAccount.class));
+        assertEquals(null, profileUser.getAvatarUrl());
+    }
+
+    @Test
+    void followingAlreadyFollowedUserDoesNotCreateDuplicate() {
+        when(currentUserService.requireUser()).thenReturn(follower);
+        when(userAccountRepository.findById(8L)).thenReturn(Optional.of(profileUser));
+        when(userFollowRepository.existsByFollowerIdAndFollowedId(7L, 8L)).thenReturn(true);
+        when(userFollowRepository.countByFollowedId(8L)).thenReturn(1L);
+
+        UserProfileResponse response = service.follow(8L);
+
+        assertTrue(response.following());
+        assertEquals(1L, response.followerCount());
+        verify(userFollowRepository, never()).save(any(UserFollow.class));
     }
 
     @Test

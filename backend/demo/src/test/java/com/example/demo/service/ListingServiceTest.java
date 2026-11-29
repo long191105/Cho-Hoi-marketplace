@@ -115,6 +115,90 @@ class ListingServiceTest {
     }
 
     @Test
+    void memberCannotChangeAnotherUsersListingStatus() {
+        UserAccount otherSeller = user("Other seller", 8L);
+        pendingListing.changeStatus(ListingStatus.ACTIVE, null);
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingRepository.findByIdAndSellerId(41L, 8L)).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> listingService.updateStatus(41L, ListingStatus.HIDDEN));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(ListingStatus.ACTIVE, pendingListing.getStatus());
+        assertFalse(exception.getReason().contains(pendingListing.getTitle()));
+        verify(listingRepository, org.mockito.Mockito.never()).save(any(Listing.class));
+    }
+
+    @Test
+    void missingAndOtherOwnersListingUseSameNotFoundResponse() {
+        UserAccount otherSeller = user("Other seller", 8L);
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingRepository.findByIdAndSellerId(41L, 8L)).thenReturn(java.util.Optional.empty());
+        when(listingRepository.findByIdAndSellerId(42L, 8L)).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException otherOwnersListing = assertThrows(
+                ResponseStatusException.class,
+                () -> listingService.updateStatus(41L, ListingStatus.HIDDEN));
+        ResponseStatusException missingListing = assertThrows(
+                ResponseStatusException.class,
+                () -> listingService.updateStatus(42L, ListingStatus.HIDDEN));
+
+        assertEquals(otherOwnersListing.getStatusCode(), missingListing.getStatusCode());
+        assertEquals(otherOwnersListing.getReason(), missingListing.getReason());
+    }
+
+    @Test
+    void memberCannotDeleteAnotherUsersListing() {
+        UserAccount otherSeller = user("Other seller", 8L);
+        pendingListing.changeStatus(ListingStatus.HIDDEN, null);
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingRepository.findByIdAndSellerId(41L, 8L)).thenReturn(java.util.Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> listingService.deleteOwnListing(41L));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(ListingStatus.HIDDEN, pendingListing.getStatus());
+        assertFalse(pendingListing.isSellerRemoved());
+        verify(listingRepository, org.mockito.Mockito.never()).delete(any(Listing.class));
+        verify(listingRepository, org.mockito.Mockito.never()).save(any(Listing.class));
+    }
+
+    @Test
+    void myListingsQueryIsScopedToAuthenticatedSeller() {
+        UserAccount otherSeller = user("Other seller", 8L);
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingRepository.findAllBySellerIdAndSellerRemovedFalseAndStatusNot(
+                org.mockito.ArgumentMatchers.eq(8L),
+                org.mockito.ArgumentMatchers.eq(ListingStatus.DELETED),
+                any(org.springframework.data.domain.Pageable.class)))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        var result = listingService.getMyListings(null, 0, 20);
+
+        assertTrue(result.isEmpty());
+        verify(listingRepository).findAllBySellerIdAndSellerRemovedFalseAndStatusNot(
+                org.mockito.ArgumentMatchers.eq(8L),
+                org.mockito.ArgumentMatchers.eq(ListingStatus.DELETED),
+                any(org.springframework.data.domain.Pageable.class));
+    }
+
+    @Test
+    void favoriteCannotResolveAListingThatIsNotActive() {
+        pendingListing.changeStatus(ListingStatus.PENDING, null);
+        when(listingRepository.findById(41L)).thenReturn(java.util.Optional.of(pendingListing));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> listingService.getListingForFavorite(41L));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertFalse(exception.getReason().contains(pendingListing.getTitle()));
+    }
+
+    @Test
     void memberCanRemoveOwnHiddenListingWithoutDeletingConversationData() {
         pendingListing.changeStatus(ListingStatus.HIDDEN, null);
         when(currentUserService.requireUser()).thenReturn(seller);
@@ -493,5 +577,12 @@ class ListingServiceTest {
                 true,
                 false,
                 List.of("Canon", "35mm"));
+    }
+
+    private static UserAccount user(String name, long id) {
+        UserAccount user = new UserAccount(name, name.toLowerCase().replace(' ', '.') + "@example.com",
+                "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(user, "id", id);
+        return user;
     }
 }

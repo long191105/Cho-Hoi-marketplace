@@ -553,15 +553,15 @@
     "semantic_hash": "1ed0649cace656757a0310ed83c44a13"
   },
   "backend/demo/src/test/java/com/example/demo/service/ChatServiceTest.java": {
-    "mtime": 1795944604.8180056,
-    "seen": 1795970114.0303388,
-    "ast_hash": "b23a2f816a753b39f95a8b00ece057be",
+    "mtime": 1795974035.6143527,
+    "seen": 1795974044.2310956,
+    "ast_hash": "c11d0ca74f00f280d064dbb50a1721ed",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingDraftServiceTest.java": {
-    "mtime": 1795850555.0699356,
-    "seen": 1795970114.0303388,
-    "ast_hash": "324d6cb1bc92978fa2099c2bb927a185",
+    "mtime": 1795973775.418355,
+    "seen": 1795974044.2310956,
+    "ast_hash": "0576dd2e4bbe8fe7f2ffb5e644a8f557",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingReportServiceTest.java": {
@@ -571,9 +571,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1795800097.3714318,
-    "seen": 1795970114.0303388,
-    "ast_hash": "2c93b0ddce88b2edfc318b4ba1f5fc76",
+    "mtime": 1795974207.5271971,
+    "seen": 1795974222.4319062,
+    "ast_hash": "57148c51ef2d1e7edc3e39877eac30dd",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -1609,9 +1609,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795973258.325139,
-    "seen": 1795973360.2616599,
-    "ast_hash": "4a982cc65c0edfd1a6d37452d8df76c8",
+    "mtime": 1795973474.931397,
+    "seen": 1795974044.2481508,
+    "ast_hash": "b9892242d74551216f5f0737c6e18a0e",
     "semantic_hash": ""
   },
   "DB/README.md": {
@@ -2077,15 +2077,15 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserNotificationServiceTest.java": {
-    "mtime": 1795863468.3828862,
-    "seen": 1795970114.0303388,
-    "ast_hash": "c95ddcb5e8b02f0dd11863ea8b40ea99",
+    "mtime": 1795973941.948264,
+    "seen": 1795974044.2310956,
+    "ast_hash": "1179babbe1937fb556cbf88e4d3fd1c1",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserProfileServiceTest.java": {
-    "mtime": 1795800097.3714318,
-    "seen": 1795970114.0303388,
-    "ast_hash": "788b271e26f82e26fbb9765810ee20ad",
+    "mtime": 1795973823.193594,
+    "seen": 1795974044.2310956,
+    "ast_hash": "de2ee271ca854341f6b784790300b037",
     "semantic_hash": ""
   },
   "frontend/src/components/ScrollToTopButton.tsx": {
@@ -2338,6 +2338,24 @@
     "mtime": 1795973293.4954963,
     "seen": 1795973360.2616599,
     "ast_hash": "f336ce28f076681001fb7d726c0f91f9",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/UserProfileIdorHttpTest.java": {
+    "mtime": 1795973881.982717,
+    "seen": 1795974044.2295814,
+    "ast_hash": "1b733fa61688eeacae65b641801d89db",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/service/FavoriteServiceTest.java": {
+    "mtime": 1795973744.3197417,
+    "seen": 1795974044.2310956,
+    "ast_hash": "d8aed27534e9f6d8641ef8e521b66307",
+    "semantic_hash": ""
+  },
+  "docs/test-reports/02-idor.md": {
+    "mtime": 1795974215.054242,
+    "seen": 1795974222.4474394,
+    "ast_hash": "a1d838dbe487e26b24fda2cee01138a8",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

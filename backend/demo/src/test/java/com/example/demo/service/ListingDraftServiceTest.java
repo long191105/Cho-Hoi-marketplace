@@ -89,4 +89,40 @@ class ListingDraftServiceTest {
 
         verify(listingDraftRepository).deleteBySellerId(7L);
     }
+
+    @Test
+    void secondSellerCannotReadFirstSellersDraft() {
+        UserAccount otherSeller = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(otherSeller, "id", 8L);
+        ListingDraft draftA = new ListingDraft(seller, "{\"title\":\"A secret draft\"}", Instant.now());
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingDraftRepository.findBySellerId(8L)).thenReturn(Optional.empty());
+
+        assertEquals(null, listingDraftService.getCurrentDraft());
+        assertEquals("{\"title\":\"A secret draft\"}", draftA.getContentJson());
+        verify(listingDraftRepository).findBySellerId(8L);
+        org.mockito.Mockito.verify(listingDraftRepository, org.mockito.Mockito.never()).findBySellerId(7L);
+    }
+
+    @Test
+    void secondSellerWritesAndDeletesOnlyTheirOwnDraft() {
+        UserAccount otherSeller = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(otherSeller, "id", 8L);
+        ListingDraft draftA = new ListingDraft(seller, "A secret draft", Instant.now());
+        ListingDraftRequest request = new ListingDraftRequest(
+                "B draft", null, null, null, null, null, null, null, null, null, null, null,
+                false, false, List.of(), null, 1);
+        when(currentUserService.requireUser()).thenReturn(otherSeller);
+        when(listingDraftRepository.findBySellerId(8L)).thenReturn(Optional.empty());
+
+        listingDraftService.saveCurrentDraft(request);
+        listingDraftService.deleteCurrentDraft();
+
+        org.mockito.ArgumentCaptor<ListingDraft> saved = org.mockito.ArgumentCaptor.forClass(ListingDraft.class);
+        verify(listingDraftRepository).save(saved.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(otherSeller, ReflectionTestUtils.getField(saved.getValue(), "seller"));
+        assertEquals("A secret draft", draftA.getContentJson());
+        verify(listingDraftRepository).deleteBySellerId(8L);
+        org.mockito.Mockito.verify(listingDraftRepository, org.mockito.Mockito.never()).deleteBySellerId(7L);
+    }
 }

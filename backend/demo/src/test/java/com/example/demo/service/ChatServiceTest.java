@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -129,6 +130,19 @@ class ChatServiceTest {
         assertEquals("12", response.participantId());
         assertEquals("Tran Mai", response.participantName());
         verify(conversationRepository).save(any(ChatConversation.class));
+    }
+
+    @Test
+    void userCannotOpenConversationWithTheirOwnListingAndStartSelfReview() {
+        when(currentUserService.requireUser()).thenReturn(seller);
+        when(listingRepository.findById(22L)).thenReturn(Optional.of(listing));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> chatService.openForListing(22L));
+
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(conversationRepository, never()).save(any(ChatConversation.class));
+        verify(reviewRepository, never()).save(any(ChatReview.class));
     }
 
     @Test
@@ -416,6 +430,32 @@ class ChatServiceTest {
     }
 
     @Test
+    void outsiderCannotReadMessagesOrMarkThemRead() {
+        UserAccount outsider = user(13L, "Le An");
+        when(currentUserService.requireUser()).thenReturn(outsider);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> chatService.getMessages(31L));
+
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertFalse(exception.getReason().contains("private"));
+        verify(messageRepository, never()).findByConversationIdOrderBySentAtAsc(31L);
+        verify(messageRepository, never()).markUnreadAsRead(eq(31L), eq(13L), any(Instant.class));
+    }
+
+    @Test
+    void conversationsAreQueriedForCurrentUserOnly() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(11L, 11L)).thenReturn(List.of());
+
+        assertTrue(chatService.listConversations().isEmpty());
+
+        verify(conversationRepository).findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(11L, 11L);
+        verify(conversationRepository, never()).findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(12L, 12L);
+    }
+
+    @Test
     void returnsParticipantIdsOnlyToConversationMembers() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
@@ -485,6 +525,20 @@ class ChatServiceTest {
     }
 
     @Test
+    void buyerCannotConfirmSaleForSellerListing() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> chatService.confirmSale(31L));
+
+        assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(ListingStatus.ACTIVE, listing.getStatus());
+        verify(listingRepository, never()).findByIdForUpdate(22L);
+        verify(saleRepository, never()).save(any(com.example.demo.model.ChatSale.class));
+    }
+
+    @Test
     void buyerCanReviewOnlyAfterSaleAndReviewStaysHiddenUntilSecondReview() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
@@ -513,6 +567,43 @@ class ChatServiceTest {
         assertTrue(status.ownReviewSubmitted());
         assertEquals("61", status.ownReview().id());
         assertTrue(status.publishedReviews().isEmpty());
+    }
+
+    @Test
+    void outsiderCannotViewOrSubmitReviewForConversation() {
+        UserAccount outsider = user(13L, "Le An");
+        when(currentUserService.requireUser()).thenReturn(outsider);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+
+        ResponseStatusException statusException = assertThrows(
+                ResponseStatusException.class, () -> chatService.getReviewStatus(31L));
+        ResponseStatusException submitException = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.submitReview(31L,
+                        new ChatReviewRequest(5, "Good", List.of("Mô tả đúng thực tế"), List.of())));
+
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, statusException.getStatusCode());
+        assertEquals(org.springframework.http.HttpStatus.NOT_FOUND, submitException.getStatusCode());
+        assertFalse(statusException.getReason().contains("Máy ảnh"));
+        verify(reviewRepository, never()).save(any(ChatReview.class));
+        verify(reviewRepository, never()).findByConversationIdAndListingIdOrderByCreatedAtAsc(31L, 22L);
+    }
+
+    @Test
+    void reviewerCannotSubmitSecondReviewForSameTransaction() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
+        when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L))
+                .thenReturn(Optional.of(new ChatReview(conversation, listing, buyer, seller, 5, "First", List.of(), List.of())));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.submitReview(31L,
+                        new ChatReviewRequest(5, "Second", List.of("Mô tả đúng thực tế"), List.of())));
+
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(reviewRepository, never()).save(any(ChatReview.class));
     }
 
     @ParameterizedTest
