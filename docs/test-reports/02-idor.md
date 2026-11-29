@@ -13,7 +13,7 @@
 
 ## Bổ sung
 
-- Thêm **24 test**: service tests cho Listing, ListingDraft, Favorite, Chat, UserNotification, UserProfile; HTTP contract cho `GET /api/users/{id}/profile`, `PUT /api/users/{id}/avatar`, `PUT/DELETE /api/users/{id}/follow`.
+- Nhóm 2 ban đầu thêm **24 test**: service tests cho Listing, ListingDraft, Favorite, Chat, UserNotification, UserProfile; HTTP contract cho `GET /api/users/{id}/profile`, `PUT /api/users/{id}/avatar`, `PUT/DELETE /api/users/{id}/follow`.
 - Tin của user khác: `PATCH status` và `DELETE` trả **404** (cùng loại và cùng message với ID tin không tồn tại), không lưu/xóa, không thay đổi đối tượng tin; `/mine` query theo ID người đang đăng nhập.
 - Draft: B chỉ đọc/ghi/xóa theo seller ID B; draft A không đổi.
 - Favorite: list/remove dùng user ID hiện tại; tin không ACTIVE bị từ chối **404**, không tạo favorite.
@@ -28,14 +28,47 @@ Lệnh chạy từ `backend/demo`:
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.12.1'
-.\mvnw.cmd "-Dtest=ChatServiceTest,ListingServiceTest,ListingDraftServiceTest,FavoriteServiceTest,UserNotificationServiceTest,UserProfileServiceTest,UserProfileIdorHttpTest" test
+.\mvnw.cmd test
 ```
 
-Chạy **3 lần liên tiếp**; mỗi lần **143 test, 0 failures, 0 errors, 0 skipped**. Các test HTTP dùng `test` profile và mock service theo quy ước dự án.
+Trước khi thêm lát cắt dọc, toàn bộ suite chạy **3 lần**: mỗi lần 444 test, 0 failures, 0 errors, 1 skipped; tổng **1.332 lượt test, 0 fail, 3 skipped**. Sau khi thêm sáu test lát cắt dọc, toàn bộ suite chạy **3 lần liên tiếp**: mỗi lần **450 test, 0 failures, 0 errors, 1 skipped**; tổng **1.350 lượt test, 0 fail, 3 skipped**. Cả hai mốc đều đạt yêu cầu tối thiểu 420 + 24 test.
+
+## Kiểm chứng đột biến
+
+Mỗi mutation được thực hiện tạm trên nhánh `tmp/mutation-check`, test class tương ứng được chạy, sau đó `git checkout -- .` khôi phục code trước mutation tiếp theo. Không có commit trên nhánh tạm; cuối bước đã quay lại `long` và xóa nhánh tạm.
+
+| Mutation | Test bắt được | Kết luận |
+|---|---|---|
+| a. Bỏ lọc seller trong `ListingService.updateStatus` | `ListingServiceTest#memberCannotApproveOwnPendingListing` làm lớp test đỏ do lookup không còn khớp stub; lát cắt mới `OwnershipVerticalSliceTest#statusChangeRejectsOtherOwnerAndAllowsOwner` kiểm tra token B với bản ghi A và có đối chứng A | Bị bắt; lát cắt kiểm tra tác động thực |
+| b. Bỏ lọc seller trong `ListingService.deleteOwnListing` | `ListingServiceTest#memberCannotDeleteListingThatIsNotHidden` làm lớp test đỏ do lookup đổi; lát cắt mới `OwnershipVerticalSliceTest#deleteRejectsOtherOwnerAndAllowsOwner` kiểm tra 404/không save-delete và đối chứng chủ sở hữu | Bị bắt; lát cắt kiểm tra tác động thực |
+| c. Bỏ participant check trong `ChatService.requireParticipant` khi đọc messages | `ChatServiceTest#outsiderCannotReadMessagesOrMarkThemRead`, `doesNotAllowUsersOutsideTheConversationToReadOrSendMessages`, `doesNotRevealParticipantIdsToUsersOutsideTheConversation`; lát cắt `OwnershipVerticalSliceTest#messagesHideNonParticipantConversationAndAllowParticipant` | Bị bắt; response B không chứa nội dung A |
+| d. Bỏ seller check trong `ChatService.confirmSale` | `ChatServiceTest#onlySellerCanConfirmSaleForTheCurrentConversation`, `buyerCannotConfirmSaleForSellerListing`; lát cắt `OwnershipVerticalSliceTest#buyerCannotConfirmSaleButSellerCan` | Bị bắt; buyer 403, seller thành công |
+| e. Đổi `findByIdAndRecipientId` thành lookup không lọc recipient ở mark-read | `UserNotificationServiceTest#recipientCannotReadAnotherUsersNotification` làm test đỏ do strict-stubbing báo stub cũ không được dùng; lát cắt mới `OwnershipVerticalSliceTest#notificationReadRejectsOtherRecipientAndAllowsOwner` có sẵn stub trả notification A cho lookup không lọc | Bị bắt; lát cắt mới nhắm trực tiếp vào khả năng lộ notification |
+| f. Bỏ lọc user hiện tại trong Favorite list | `FavoriteServiceTest#listReturnsOnlyFavoritesOwnedByCurrentUser` | Bị bắt qua kiểm tra repository query theo user hiện tại |
+| f. Bỏ lọc user hiện tại khi xóa Favorite | `FavoriteServiceTest#removingListingFavoriteOnlyDeletesCurrentUsersFavorite` | Bị bắt qua kiểm tra lookup và tác động xóa |
+| g. Bỏ lọc seller khi đọc Draft | `ListingDraftServiceTest#savesAndRestoresAnIncompleteDraftForTheCurrentUser`, `secondSellerCannotReadFirstSellersDraft` | Bị bắt |
+| g. Bỏ lọc seller khi xóa Draft | `ListingDraftServiceTest#deletesTheCurrentUsersDraft`, `secondSellerWritesAndDeletesOnlyTheirOwnDraft` | Bị bắt |
+| h. Bỏ kiểm tra avatar thuộc caller | `UserProfileServiceTest#updatingAnotherUsersAvatarIsForbidden`; lát cắt `OwnershipVerticalSliceTest#avatarRejectsOwnerMismatchAndAllowsAuthenticatedUser` | Bị bắt; có đối chứng cập nhật avatar của chính caller |
+| i. Bỏ kiểm tra review trùng | `ChatServiceTest#reviewerCannotSubmitSecondReviewForSameTransaction` | Bị bắt |
+
+Các mutation a, b và e cũng làm lớp service test đỏ, nhưng một phần tín hiệu của chúng đến từ mock/stub mismatch hoặc strict-stubbing. Vì vậy các lát cắt dọc thêm stubs không lọc trả về đúng dữ liệu A và kiểm tra kết quả HTTP cùng tác dụng phụ để chứng minh hành vi quyền trực tiếp.
+
+## Lát cắt dọc
+
+Thêm **6 test** trong `OwnershipVerticalSliceTest`, dùng security filter chain JWT thật, controller thật, service thật và repository mock. Mỗi test ghép request trái quyền với đối chứng thành công của chủ sở hữu/người đúng vai trò:
+
+| Lát cắt | Bị từ chối | Đối chứng thành công |
+|---|---|---|
+| PATCH `/api/listings/{id}/status` | Token B sửa tin A: 404, trạng thái không đổi, không save/delete, response không chứa tin | Token A đổi trạng thái: 200 |
+| DELETE `/api/listings/{id}` | Token B xóa tin A: 404, không đổi, không save/delete | Token A xóa tin ẩn của mình: 204 |
+| GET `/api/chat/conversations/{id}/messages` | B ngoài hội thoại: 404, không đọc/đánh dấu đã đọc, response không có message A | Participant A đọc được message |
+| POST `/api/chat/conversations/{id}/sold` | Buyer B: 403, tin vẫn ACTIVE và không tạo sale | Seller A xác nhận: 200, tin chuyển SOLD |
+| PATCH `/api/notifications/{id}/read` | B đánh dấu thông báo A: 404, thông báo chưa đọc, response không có nội dung A | A đánh dấu: 204 và notification được đọc |
+| PUT `/api/users/{id}/avatar` | B cập nhật avatar A: 403, không save | B cập nhật avatar của B: 200 và save |
 
 ## Lỗi và giới hạn
 
 - Không phát hiện lỗ hổng IDOR thực tế; không có test `@Disabled` mới và không thêm BUG mức High trở lên vào `BUGS.md`.
 - Không có khác biệt 403/404 làm lộ ID giữa ID không tồn tại và tài nguyên của người khác trong các luồng đã kiểm tra: Listing, Chat và Notification đều che bằng 404; avatar trả 403 trước khi tra cứu đích, nên cũng không phân biệt ID tồn tại.
-- HTTP test xác minh profile truyền principal vào service. Với avatar/follow, controller không nhận principal làm tham số service; service tự resolve caller qua security context. HTTP tests vì mock service nên chỉ chứng minh token được xác thực và ID path là đích thao tác; kiểm tra sở hữu của caller nằm trong service tests, không thể quan sát trực tiếp qua lời gọi mock hiện tại.
+- HTTP contract cũ xác minh profile truyền principal vào service. Các lát cắt dọc mới vượt qua controller tới service thật để kiểm tra caller JWT được resolve từ security context và repository chỉ truy cập đúng chủ sở hữu.
 - Không chạy kiểm thử số điện thoại (nhóm 4) hoặc thay đổi code production.
