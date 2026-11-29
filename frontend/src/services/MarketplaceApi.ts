@@ -259,6 +259,11 @@ export class MarketplaceApi {
     return response.content.map((listing) => new Listing(listing))
   }
 
+  async getListing(id: string): Promise<Listing> {
+    const response = await this.request<ListingData>(`/listings/${encodeURIComponent(id)}`)
+    return new Listing(response)
+  }
+
   async listMyListings(): Promise<Listing[]> {
     const response = await this.request<PageResponse<ListingData>>('/listings/mine?page=0&size=100')
     return response.content.map((listing) => new Listing(listing))
