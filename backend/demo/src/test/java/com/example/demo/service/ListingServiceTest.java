@@ -620,7 +620,7 @@ class ListingServiceTest {
 
     @Test
     void serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision() {
-        BigDecimal aboveNumericPrecision = new BigDecimal("1000000000000.00");
+        BigDecimal aboveNumericPrecision = new BigDecimal("10000000000000.00");
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> {
