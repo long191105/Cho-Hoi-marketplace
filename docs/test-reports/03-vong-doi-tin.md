@@ -30,14 +30,38 @@ Ghi chú: `ListingServiceTest` có 56 test trước nhóm này (51 test gốc c�
 
 ## Hành vi cần xác nhận
 
-Không phát hiện bug bảo mật hay lỗi nghiệp vụ đã được xác định chắc chắn. `BUGS.md` được bổ sung OBS-003 đến OBS-007, không thêm BUG hoặc test Disabled:
+The initial group 03 notes below predate step phụ 03b. This step confirms all eight mutations are caught and adds OBS-008/OBS-009. The earlier numeric bound recorded for OBS-007 was incorrect; the corrected column limit and code-reading conclusion appear below and in `BUGS.md`.
 
-- Code nhận ACTIVE→ACTIVE (idempotent) với 200, dù prompt mô tả mọi chuyển trùng là 409; HIDDEN→HIDDEN là 409. Test giữ hành vi code và ghi nhận đây là khác biệt chính sách cần xác nhận.
-- Sort không hỗ trợ fallback về newest thay vì 400; giá search âm được chuyển vào specification; keyword không có giới hạn độ dài. Test ghi nhận hành vi và không áp đặt chính sách chưa có.
-- DTO/service không có DecimalMax. Cột listing khai báo `numeric(15,2)` nên biên biểu diễn là 999,999,999,999.99; service test với 1,000,000,000,000.00 vẫn chấp nhận do repository được mock. Không kết luận lỗi khi ghi DB hoặc kiểm tra SQL trong nhóm này; cần xác minh ở nhóm 8.
+## Kết quả ban đầu của nhóm 03
 
-## Kết quả
-
-Chạy từ `backend/demo` bằng `.\mvnw.cmd test` với JDK 21. Toàn bộ suite chạy **3 lần liên tiếp**, mỗi lần **550 test, 0 failures, 0 errors, 1 skipped**; tổng **1.650 lượt test, 0 fail, 3 skipped**. Số lượng vượt baseline 450 thêm đúng 100 test lượt của nhóm này.
+Before step phụ 03b added one specification test, the full suite ran 3 times with 550 tests each (0 failures, 0 errors, 1 skipped). Current step phụ 03b results are recorded at the end of this report.
 
 Không chạy kiểm tra dữ liệu liên hệ ngoài việc xác nhận JSON DTO công khai không có phone/email/hash; quyền truy cập số điện thoại thuộc nhóm 4. Không dùng DB/SQL thật.
+
+
+## Kiểm chứng đột biến
+
+Mutation checks ran on temporary branch `tmp/mutation-check`, one production mutation at a time. After each targeted class run, `git checkout -- .` restored the source before the next mutation. No mutation was committed; the temporary branch was deleted and work returned to `long`.
+
+| Mutation | Targeted test result | Outcome |
+|---|---|---|
+| a. Remove ACTIVE predicate from public search | `ListingServiceTest#searchNormalizesKeywordCategoryLocationAndFallsBackForUnknownSort`; `#searchTreatsWhitespaceOnlyKeywordAsNoKeywordFilter` failed because expected ACTIVE predicate was absent. | Caught |
+| b. Allow moderation of non-PENDING listing | `ListingServiceTest#moderationRejectsListingsThatAreNoLongerPending` failed for all six non-PENDING statuses. | Caught |
+| c. Allow SOLD as PATCH status target | `ListingServiceTest#patchStatusUsesCurrentStatusAndAllowedTargets` failed for invalid target combinations; `#memberMustConfirmSaleInTheBuyerConversation` also failed because PATCH accepted SOLD and reached an unstubbed conversation lookup. | Caught |
+| d. Allow HIDDEN to HIDDEN | `ListingServiceTest#patchStatusUsesCurrentStatusAndAllowedTargets` failed for the HIDDEN-to-HIDDEN case. | Caught |
+| e. Allow deleting ACTIVE listing | `ListingServiceTest#memberCannotDeleteListingThatIsNotHidden` failed because no conflict was thrown. | Caught |
+| f. Create listing as ACTIVE | `ListingServiceTest#newlyCreatedListingStartsPendingAndZeroPriceIsAllowedForRegularListing` failed on expected PENDING status. | Caught |
+| g. Do not delete rejected listing | `ListingServiceTest#rejectingListingAlsoDeletesConversationNotificationsAndConversations` and `#rejectedPendingListingIsDeletedAndCannotBeViewedPublicly` failed on missing cleanup/deletion. | Caught |
+| h. Add sellerEmail to public DTO | `ListingLifecycleHttpTest#publicListingJsonOmitsPhoneEmailAndPasswordHash` failed because response included sellerEmail. | Caught |
+
+All eight mutations were caught; no mutation gap required a test. Existing tests were not edited. The additional wildcard specification test below was requested by the read-only code review, not by an uncaught mutation.
+
+## Kết quả đọc code
+
+- (i) `ListingService#search` builds a LIKE pattern by wrapping the normalized keyword in `%` and does not escape `%` or `_`. Therefore `%` becomes `%%%`, matching any non-null searchable text under SQL LIKE semantics. This is recorded as Low severity `OBS-008` in `BUGS.md`. Added `ListingServiceTest#searchTreatsPercentAsUnescapedLikeWildcardInSpecification`; it checks the pattern via mocked Criteria APIs and does not use SQL.
+- (ii) `CreateListingRequest.price` is `BigDecimal` with `@DecimalMin("0.00")` and no upper bound or scale constraint; `Listing.price` is `numeric(15,2)`, whose maximum is `9,999,999,999,999.99`. For `POST /api/listings` with all other required fields valid, a larger price, including JSON `1e308`, passes visible validation and is expected to overflow on PostgreSQL write (SQLSTATE 22003, typically mapped to `DataIntegrityViolationException` by Spring/Hibernate); `ApiExceptionHandler` has no handler for that exception, so it does not produce its structured ApiError and the expected unhandled status is 500. More than two fractional digits are not rejected in Java; actual DB rounding/response behavior needs PostgreSQL verification. A non-coercible JSON value fails Jackson request binding and ordinarily returns 400 through default Spring handling (`HttpMessageNotReadableException`); missing/null price is bean-validation 400 through `ApiExceptionHandler#invalidRequest`. These persistence outcomes are code-based expectations, not DB-observed results. `OBS-007` is updated and marked **BUG nghi v?n, x?c minh ? nh?m 8**. Note: the existing precision test uses `1,000,000,000,000.00`, which is inside `numeric(15,2)` and its old interpretation was incorrect.
+- (iii) `ListingService#getActiveListing` calls `Listing#incrementViews` on the loaded entity and relies on transactional JPA dirty checking; this is read-modify-write, not an atomic counter update. There is no repeated-view deduplication: every public detail request increments, including same-person repeats and seller views. Concurrent lost updates are possible; recorded as `OBS-009`.
+
+## Kết quả từ chạy toàn bộ suite
+
+Ran from `backend/demo` using `.\mvnw.cmd test` with JDK 21, three consecutive times. Each run: **551 tests, 0 failures, 0 errors, 1 skipped**. Total: **1,653 test executions, 0 failures, 3 skipped**. These totals include the new wildcard specification test. No database was used.

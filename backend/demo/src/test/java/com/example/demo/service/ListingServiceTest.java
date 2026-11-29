@@ -822,6 +822,14 @@ class ListingServiceTest {
     }
 
     @Test
+    void searchTreatsPercentAsUnescapedLikeWildcardInSpecification() {
+        SearchCall search = captureSearch("%", null, null, null, null, null, "newest", 0, 20);
+        CriteriaBuilder builder = invokeSpecification(search.specification());
+
+        verify(builder).like(Mockito.any(Expression.class), eq("%%%"));
+    }
+
+    @Test
     void searchPassesVeryLongKeywordIntoSpecificationWithoutTruncation() {
         String longKeyword = "x".repeat(4096);
         SearchCall search = captureSearch(longKeyword, null, null, null, null, null, "newest", 0, 20);

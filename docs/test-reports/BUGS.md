@@ -40,7 +40,19 @@
 - Lý do cần xác nhận: chưa có độ dài tối đa trong controller/service hoặc đặc tả; giới hạn phù hợp có thể phụ thuộc UX và hạ tầng tìm kiếm.
 - Test liên quan: `ListingServiceTest#searchPassesVeryLongKeywordIntoSpecificationWithoutTruncation`.
 
-### OBS-007: Giá tạo tin không có DecimalMax ở tầng ứng dụng
-- Hành vi hiện tại: DTO/service chấp nhận giá lớn hơn `999999999999.99`; trường DB khai báo precision 15, scale 2, nhưng nhóm này không chạy SQL nên chưa xác nhận lỗi thực khi ghi DB.
-- Lý do cần xác nhận: code không khai báo ngưỡng nghiệp vụ ứng dụng; giới hạn hiện thấy đến từ kiểu cột. Cần quyết định có thêm validation HTTP/service hay chỉ xử lý trong tầng persistence.
-- Test liên quan: `ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision`.
+### OBS-007: Listing price has no application-side upper bound or scale constraint
+- Code behavior: `CreateListingRequest.price` is `BigDecimal` with `@DecimalMin("0.00")`, but has no `@DecimalMax` or scale validation; `Listing.price` maps to `numeric(15,2)`. That column represents values through `9,999,999,999,999.99`. The existing test `ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision` uses `1,000,000,000,000.00`, which is within that range, so its name and prior report claim that this value exceeds the column precision are inaccurate.
+- A `POST /api/listings` request with all other required fields valid and a price above `9,999,999,999,999.99` (including JSON `1e308`) passes the visible DTO constraints and is expected to fail during PostgreSQL persistence with numeric overflow (SQLSTATE 22003), surfaced by Spring/Hibernate as a data-integrity exception such as `DataIntegrityViolationException`. The service mock test cannot confirm the actual persistence exception. A value with more than two fractional digits has no application-side rejection; PostgreSQL `numeric(15,2)` behavior on actual insert and response rounding still needs DB verification.
+- JSON nonnumeric values that cannot coerce to `BigDecimal` fail request deserialization (`HttpMessageNotReadableException`) and normally produce HTTP 400 through Spring's default handling; missing/null price fails bean validation (`MethodArgumentNotValidException`) and `ApiExceptionHandler#invalidRequest` returns 400. `ApiExceptionHandler` has no handler for a persistence overflow, so it does not map that exception to an API error/status; expected unhandled response is HTTP 500.
+- Conclusion: BUG nghi v?n, x?c minh ? nh?m 8. Code evidence: `CreateListingRequest`, `Listing.price`, `ListingService#create`, `ApiExceptionHandler#invalidRequest`, `ApiExceptionHandler#responseStatus`.
+- Related test: `ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision` (its fixture is not above the numeric column limit).
+
+### OBS-008: SQL LIKE wildcard characters are not escaped in search keywords
+- Code behavior: `ListingService#search` inserts the normalized keyword directly between `%` characters and calls `CriteriaBuilder.like`; it does not escape `%` or `_`. A keyword `%` produces pattern `%%%`, which matches any non-null searchable text under SQL LIKE semantics. `_` remains a one-character wildcard.
+- Severity: Low. This may make searches broader than a user expects, but the current code does not establish that wildcard characters should be treated literally.
+- Specification test: `ListingServiceTest#searchTreatsPercentAsUnescapedLikeWildcardInSpecification` verifies pattern `%%%` using mocked Criteria APIs, without SQL.
+
+### OBS-009: Public detail view counter uses entity read-modify-write
+- Code behavior: `ListingService#getActiveListing` reads the `Listing`, calls `Listing#incrementViews`, and relies on JPA dirty checking when the transaction commits. There is no atomic increment query, `@Version` field, or duplicate-view guard. Every successful public `GET /api/listings/{id}` increments views, including repeated requests by the same person and views by the seller; the endpoint does not require identity.
+- Risk: concurrent requests can read the same counter value and overwrite one another, losing increments. This is an observation; confirm the persistence behavior under concurrent DB requests in group 8 if required.
+- Code evidence: `ListingService#getActiveListing`, `Listing#incrementViews`, `Listing` (no `@Version`).
