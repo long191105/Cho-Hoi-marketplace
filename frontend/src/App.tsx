@@ -15,7 +15,7 @@ import { SellPage } from './pages/SellPage'
 import { BuyingGuidePage } from './pages/BuyingGuidePage'
 import { SafetyPolicyPage } from './pages/SafetyPolicyPage'
 import type { Listing, ListingData, ListingStatus } from './domain/Listing'
-import { MarketplaceApi, MarketplaceApiError, type AdminCategory, type AdminReport, type AdminReportAction, type AdminStats, type AdminUserReport, type AdminUserReportStatus, type AdminUserStatus, type AuthSession, type AuthUser, type ListingFormDraft, type UserNotification } from './services/MarketplaceApi'
+import { MarketplaceApi, MarketplaceApiError, type AdminCategory, type AdminReport, type AdminReportAction, type AdminStats, type AdminUserReport, type AdminUserReportStatus, type AdminUserStatus, type AuthSession, type AuthUser, type ChatConversation, type ListingFormDraft, type UserNotification } from './services/MarketplaceApi'
 import { MarketplaceService } from './services/MarketplaceService'
 import { categories, categoriesForNames } from './data/categories'
 
@@ -125,6 +125,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(initialListingId ?? initialNavigationEntry?.selectedId ?? null)
   const [selectedListingSnapshot, setSelectedListingSnapshot] = useState<Listing | null>(null)
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialListingId ? null : initialNavigationEntry?.selectedConversationId ?? null)
+  const [initialChatProduct, setInitialChatProduct] = useState<ChatConversation | null>(null)
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
   const [notifications, setNotifications] = useState<UserNotification[]>([])
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0)
@@ -226,6 +227,7 @@ export function App() {
       const listingId = readListingIdFromPath(window.location.pathname)
       setIsAdminRoute(adminRoute)
       const entry = readAppNavigationEntry(event.state)
+      if (listingId || entry?.view !== 'messages') setInitialChatProduct(null)
       if (!listingId && entry?.view === 'detail' && entry.selectedId) {
         window.history.replaceState(
           withAppNavigationEntry(entry),
@@ -491,6 +493,8 @@ export function App() {
     const targetConversationId = options.selectedConversationId === undefined ? selectedConversationId : options.selectedConversationId
     const historyMode = options.historyMode ?? 'push'
 
+    if (targetView !== 'messages') setInitialChatProduct(null)
+
     if (!isAdminRoute && targetView === view && targetSelectedId === selectedId && targetConversationId === selectedConversationId) {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
@@ -599,6 +603,7 @@ export function App() {
   async function openNotification(notification: UserNotification) {
     await markNotificationRead(notification.id)
     if (notification.type === 'NEW_MESSAGE') {
+      setInitialChatProduct(null)
       navigate('messages', { selectedConversationId: notification.targetId })
       return
     }
@@ -625,6 +630,7 @@ export function App() {
     }
     try {
       const conversation = await api.openChatForListing(listingId)
+      setInitialChatProduct(conversation)
       navigate('messages', { selectedConversationId: conversation.id })
     } catch (error) {
       console.error('Không thể mở cuộc trò chuyện với người bán.', error)
@@ -962,7 +968,7 @@ export function App() {
       {view === 'buying-guide' && <BuyingGuidePage onBack={() => goBack('home')} onExplore={() => navigate('search')} onStartSelling={startNewListing} />}
       {view === 'safety-policy' && <SafetyPolicyPage onBack={() => goBack('home')} />}
       {user?.status === 'ACTIVE' && apiState === 'connected' && <div className={view === 'messages' ? '' : 'inbox-background-listener'} aria-hidden={view !== 'messages'}>
-        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenProfile={openProfile} onOpenListing={(id) => {
+        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} initialProduct={initialChatProduct} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenProfile={openProfile} onOpenListing={(id) => {
           const listing = listings.find((item) => item.id === id)
           if (listing) openListing(listing)
           else setNotice('Không tìm thấy tin đăng liên quan đến cuộc trò chuyện này.')

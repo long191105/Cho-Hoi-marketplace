@@ -11,9 +11,16 @@ public interface ChatReviewRepository extends JpaRepository<ChatReview, Long> {
 
     List<ChatReview> findByConversationIdOrderByCreatedAtAsc(Long conversationId);
 
-    Optional<ChatReview> findByConversationIdAndReviewerId(Long conversationId, Long reviewerId);
+    List<ChatReview> findByConversationIdAndListingIdOrderByCreatedAtAsc(Long conversationId, Long listingId);
+
+    Optional<ChatReview> findByConversationIdAndListingIdAndReviewerId(
+            Long conversationId,
+            Long listingId,
+            Long reviewerId);
 
     List<ChatReview> findByRevieweeIdOrderByCreatedAtDesc(Long revieweeId);
 
     long countByConversationId(Long conversationId);
+
+    long countByConversationIdAndListingId(Long conversationId, Long listingId);
 }

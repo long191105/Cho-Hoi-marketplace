@@ -26,6 +26,10 @@ public class ChatMessage {
     @JoinColumn(name = "conversation_id", nullable = false)
     private ChatConversation conversation;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "listing_id")
+    private Listing listing;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sender_id", nullable = false)
     private UserAccount sender;
@@ -68,6 +72,7 @@ public class ChatMessage {
             Double longitude,
             String mapUrl) {
         this.conversation = conversation;
+        this.listing = conversation.getListing();
         this.sender = sender;
         this.content = content;
         this.messageType = messageType;
@@ -82,6 +87,10 @@ public class ChatMessage {
 
     public ChatConversation getConversation() {
         return conversation;
+    }
+
+    public Listing getListing() {
+        return listing;
     }
 
     public UserAccount getSender() {

@@ -15,14 +15,15 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
 
     List<ChatConversation> findAllByListingId(Long listingId);
 
-    Optional<ChatConversation> findByListingIdAndBuyerId(Long listingId, Long buyerId);
+    Optional<ChatConversation> findByUser1IdAndUser2Id(Long user1Id, Long user2Id);
 
     @Query("""
-            select count(conversation) > 0
-            from ChatConversation conversation
-            where ((conversation.buyer.id = :firstUserId and conversation.seller.id = :secondUserId)
-                or (conversation.buyer.id = :secondUserId and conversation.seller.id = :firstUserId))
-              and conversation.saleConfirmedAt is not null
+            select count(sale) > 0
+            from ChatSale sale
+            where ((sale.conversation.buyer.id = :firstUserId
+                    and sale.conversation.seller.id = :secondUserId)
+                or (sale.conversation.buyer.id = :secondUserId
+                    and sale.conversation.seller.id = :firstUserId))
             """)
     boolean existsCompletedTransactionBetweenUsers(
             @Param("firstUserId") Long firstUserId,

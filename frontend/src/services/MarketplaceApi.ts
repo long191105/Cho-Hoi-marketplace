@@ -176,6 +176,11 @@ export interface ChatMessage {
   latitude: number | null
   longitude: number | null
   mapUrl: string | null
+  productId: string | null
+  productTitle: string | null
+  productImage: string | null
+  productPrice: number | null
+  productGiveaway: boolean
   sentAt: string
 }
 

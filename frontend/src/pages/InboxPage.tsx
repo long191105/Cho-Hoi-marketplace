@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ExternalLink, ImagePlus, Map, MapPin, MessageCircle, Mic, MicOff, Phone, PhoneOff, Search, Send, Star, Video, VideoOff, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, ImagePlus, Map as MapIcon, MapPin, MessageCircle, Mic, MicOff, Phone, PhoneOff, Search, Send, Star, Video, VideoOff, X } from 'lucide-react'
 import type { AuthUser, CallType, ChatConversation, ChatMessage, ChatReviewStatus, ChatSocketEvent, MarketplaceApi } from '../services/MarketplaceApi'
 import { uploadChatMediaToCloudinary, uploadImagesToCloudinary } from '../services/CloudinaryUpload'
 import { useAppDialog } from '../components/AppDialogContext'
@@ -10,11 +10,20 @@ interface InboxPageProps {
   api: MarketplaceApi
   user: AuthUser
   initialConversationId: string | null
+  initialProduct: ChatConversation | null
   isVisible: boolean
   onOpenListing: (listingId: string) => void
   onOpenProfile: (userId: string) => void
   onListingSold: (listingId: string) => void
   onUnreadCountChange: (count: number) => void
+}
+
+interface ChatProductContext {
+  id: string
+  title: string
+  image: string
+  price: number
+  giveaway: boolean
 }
 
 type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'error'
@@ -25,10 +34,12 @@ type CallState =
 type ActiveCallState = Exclude<CallState, { status: 'idle' }>
 type CallSignalEvent = Extract<ChatSocketEvent, { type: `call-${string}` }>
 
-export function InboxPage({ api, user, initialConversationId, isVisible, onOpenListing, onOpenProfile, onListingSold, onUnreadCountChange }: InboxPageProps) {
+export function InboxPage({ api, user, initialConversationId, initialProduct, isVisible, onOpenListing, onOpenProfile, onListingSold, onUnreadCountChange }: InboxPageProps) {
   const [conversations, setConversations] = useState<ChatConversation[]>([])
   const [activeId, setActiveId] = useState(initialConversationId ?? '')
   const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({})
+  const [displayedProduct, setDisplayedProduct] = useState<ChatProductContext | null>(null)
+  const [dismissedInitialProductKey, setDismissedInitialProductKey] = useState<string | null>(null)
   const [loadedConversations, setLoadedConversations] = useState<Record<string, boolean>>({})
   const [message, setMessage] = useState('')
   const [pinnedLocation, setPinnedLocation] = useState('')
@@ -60,6 +71,7 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   const { showConfirm } = useAppDialog()
   const socketRef = useRef<WebSocket | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const isAtBottomRef = useRef(true)
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
   const remoteAudioRef = useRef<HTMLAudioElement>(null)
@@ -545,11 +557,123 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
       ? 'Đang hoạt động'
       : formatLastActive(activePresence.lastActiveAt, presenceClock)
     : 'Đang cập nhật trạng thái...'
-  const messages = messagesByConversation[activeId] ?? []
+  const messages = useMemo(() => messagesByConversation[activeId] ?? [], [activeId, messagesByConversation])
   const isLoadingMessages = Boolean(activeId && !loadedConversations[activeId])
+  const activeChatProduct = useMemo(
+    () => activeChat ? productFromConversation(activeChat) : null,
+    [activeChat],
+  )
+  const activeChatProductRef = useRef(activeChatProduct)
+  activeChatProductRef.current = activeChatProduct
+  const initialProductKey = initialProduct
+    ? `${initialProduct.id}:${initialProduct.listingId}:${initialProduct.updatedAt}`
+    : null
+  const openedProductOverride = initialProductKey !== dismissedInitialProductKey ? initialProduct : null
+  const headerProduct = displayedProduct ?? activeChatProduct
+  const hasUnsentOpenedProduct = Boolean(
+    activeChat
+      && openedProductOverride?.id === activeId
+      && activeChat.listingId !== openedProductOverride.listingId
+      && activeChat.updatedAt === openedProductOverride.updatedAt,
+  )
+  const isDisplayingActiveConversationProduct = Boolean(
+    activeChat && !hasUnsentOpenedProduct && headerProduct?.id === activeChat.listingId,
+  )
   const visibleChats = conversations.filter((item) =>
     `${item.participantName} ${item.listingTitle}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')))
   const activeReviewStatus = reviewStatusConversationId === activeId ? reviewStatus : null
+  const messagesWithProductSwitches = useMemo(() => {
+    let previousProductId: string | null = null
+    return messages.map((chatMessage) => {
+      const isProductSwitch = Boolean(chatMessage.productId && chatMessage.productId !== previousProductId)
+      if (chatMessage.productId) previousProductId = chatMessage.productId
+      return { chatMessage, isProductSwitch }
+    })
+  }, [messages])
+
+  useEffect(() => {
+    const product = openedProductOverride?.id === activeId
+      && openedProductOverride
+      ? productFromConversation(openedProductOverride)
+      : activeChatProductRef.current
+    setDisplayedProduct(product)
+  }, [activeId, activeChat?.id, openedProductOverride])
+
+  useEffect(() => {
+    const container = messagesContainerRef.current
+    if (!container) return
+
+    const products = new Map<string, ChatProductContext>()
+    if (activeChatProduct) products.set(activeChatProduct.id, activeChatProduct)
+    if (openedProductOverride?.id === activeId) {
+      products.set(openedProductOverride.listingId, productFromConversation(openedProductOverride))
+    }
+    for (const chatMessage of messages) {
+      if (chatMessage.productId && chatMessage.productTitle) {
+        products.set(chatMessage.productId, {
+          id: chatMessage.productId,
+          title: chatMessage.productTitle,
+          image: chatMessage.productImage ?? '',
+          price: chatMessage.productPrice ?? 0,
+          giveaway: chatMessage.productGiveaway,
+        })
+      }
+    }
+
+    const updateProductAtViewportTop = () => {
+      const bounds = container.getBoundingClientRect()
+      const isAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 24
+      const lastMessageProductId = [...messages].reverse().find((item) => item.productId)?.productId
+      const isUnsentOpenedProduct = isAtBottom
+        && hasUnsentOpenedProduct
+        && openedProductOverride?.id === activeId
+        && activeChatProduct
+        && lastMessageProductId !== openedProductOverride.listingId
+      if (isUnsentOpenedProduct && openedProductOverride) {
+        setDisplayedProduct(productFromConversation(openedProductOverride))
+        return
+      }
+      const messageElements = Array.from(container.querySelectorAll<HTMLElement>('[data-product-id]'))
+      const visibleMessage = isAtBottom
+        ? messageElements[messageElements.length - 1]
+        : messageElements.find((element) => {
+            const elementBounds = element.getBoundingClientRect()
+            return elementBounds.bottom > bounds.top + 16 && elementBounds.top < bounds.bottom
+          })
+      const productId = visibleMessage?.dataset.productId
+      const product = productId ? products.get(productId) : undefined
+      if (product) {
+        setDisplayedProduct(product)
+        return
+      }
+
+      const topLine = bounds.top + 16
+      const topMessage = messageElements
+        .find((element) => {
+          const elementBounds = element.getBoundingClientRect()
+          return elementBounds.bottom > topLine && elementBounds.top < bounds.bottom
+        })
+      const topProductId = topMessage?.dataset.productId
+      const topProduct = topProductId ? products.get(topProductId) : undefined
+      if (topProduct) setDisplayedProduct(topProduct)
+    }
+
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(updateProductAtViewportTop, {
+          root: container,
+          rootMargin: '-16px 0px -75% 0px',
+          threshold: 0,
+        })
+      : null
+    container.querySelectorAll<HTMLElement>('[data-product-id]').forEach((element) => observer?.observe(element))
+    container.addEventListener('scroll', updateProductAtViewportTop, { passive: true })
+    updateProductAtViewportTop()
+
+    return () => {
+      observer?.disconnect()
+      container.removeEventListener('scroll', updateProductAtViewportTop)
+    }
+  }, [activeId, activeChat, activeChatProduct, hasUnsentOpenedProduct, openedProductOverride, messages])
 
   useEffect(() => {
     let active = true
@@ -994,6 +1118,7 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   }
 
   function selectConversation(conversationId: string) {
+    if (initialProductKey) setDismissedInitialProductKey(initialProductKey)
     setReviewRating(5)
     setReviewTags([])
     setReviewComment('')
@@ -1005,9 +1130,17 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   useEffect(() => {
     const messagesContainer = messagesContainerRef.current
     if (messagesContainer) {
+      messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'auto' })
+      isAtBottomRef.current = true
+    }
+  }, [activeId])
+
+  useEffect(() => {
+    const messagesContainer = messagesContainerRef.current
+    if (messagesContainer && isAtBottomRef.current) {
       messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' })
     }
-  }, [activeId, messages.length])
+  }, [messages.length])
 
   return (
     <div className="inbox-page">
@@ -1065,12 +1198,12 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                   />
                 </div>
               </header>
-              <button className="chat-product-card" onClick={() => onOpenListing(activeChat.listingId)}>
-                <img src={activeChat.listingImage} alt={activeChat.listingTitle} />
-                <span><small>ĐANG TRAO ĐỔI</small><strong>{activeChat.listingTitle}</strong><b>{formatPrice(activeChat.price, activeChat.giveaway)}</b></span>
+              {headerProduct && <button className="chat-product-card" key={headerProduct.id} onClick={() => onOpenListing(headerProduct.id)}>
+                <img src={headerProduct.image} alt={headerProduct.title} />
+                <span><small>ĐANG TRAO ĐỔI</small><strong>{headerProduct.title}</strong><b>{formatPrice(headerProduct.price, headerProduct.giveaway)}</b></span>
                 <span className="chat-product-link">Xem tin <ExternalLink size={12} /></span>
-              </button>
-              {activeChat.currentUserIsSeller && !activeChat.saleConfirmed && !activeChat.listingSold && (
+              </button>}
+              {isDisplayingActiveConversationProduct && activeChat.currentUserIsSeller && !activeChat.saleConfirmed && !activeChat.listingSold && (
                 <div className="chat-sale-confirm">
                   <div><strong>Đã giao dịch với người mua này?</strong><small>Xác nhận ngay trong cuộc trò chuyện để hai bên có thể đánh giá đúng giao dịch.</small></div>
                   <button type="button" className="button-primary" onClick={() => void confirmSaleInConversation()} disabled={isConfirmingSale}>
@@ -1078,10 +1211,10 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                   </button>
                 </div>
               )}
-              {activeChat.listingSold && !activeChat.saleConfirmed && (
+              {isDisplayingActiveConversationProduct && activeChat.listingSold && !activeChat.saleConfirmed && (
                 <p className="chat-sale-notice">Tin này đã được bán trong một giao dịch khác. Đánh giá chỉ mở trong cuộc trò chuyện được xác nhận đã bán.</p>
               )}
-              {activeChat.saleConfirmed && (
+              {isDisplayingActiveConversationProduct && activeChat.saleConfirmed && (
                 <section className="chat-review-panel" aria-label="Đánh giá giao dịch">
                   <div className="chat-review-heading">
                     <div><span className="section-eyebrow">GIAO DỊCH ĐÃ XÁC NHẬN</span><h3>Đánh giá {activeChat.currentUserIsSeller ? 'người mua' : 'người bán'}</h3></div>
@@ -1150,36 +1283,55 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                   )}
                 </section>
               )}
-              <div className="chat-messages" ref={messagesContainerRef} aria-live="polite">
+              <div
+                className="chat-messages"
+                ref={messagesContainerRef}
+                aria-live="polite"
+                onScroll={(event) => {
+                  const container = event.currentTarget
+                  isAtBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 24
+                }}
+              >
                 {isLoadingMessages && <p className="chat-list-status">Đang tải tin nhắn...</p>}
                 {!isLoadingMessages && messages.length === 0 && <p className="chat-empty-thread"><MessageCircle size={20} />Gửi lời chào để bắt đầu trao đổi về tin đăng này.</p>}
-                {messages.map((chatMessage) => (
-                  chatMessage.messageType === 'LOCATION'
-                    ? <LocationMessage key={chatMessage.id} message={chatMessage} isOwnMessage={chatMessage.senderId === String(user.id)} />
-                    : chatMessage.messageType === 'IMAGE'
-                      ? <div className={`message-bubble chat-media-bubble ${chatMessage.senderId === String(user.id) ? 'message-outgoing' : 'message-incoming'}`} key={chatMessage.id}>
-                          <a href={chatMessage.mapUrl ?? undefined} target="_blank" rel="noreferrer" aria-label="Mở ảnh">
-                            <img src={chatMessage.mapUrl ?? undefined} alt="Ảnh trao đổi trong cuộc trò chuyện" />
-                          </a>
-                          <small>{formatTime(chatMessage.sentAt)}</small>
+                {messagesWithProductSwitches.map(({ chatMessage, isProductSwitch }) => {
+                  const isOwnMessage = chatMessage.senderId === String(user.id)
+                  return (
+                    <div className="chat-message-group" key={chatMessage.id} data-product-id={chatMessage.productId ?? undefined}>
+                      {isProductSwitch && chatMessage.productTitle && (
+                        <div className="chat-product-divider" data-product-id={chatMessage.productId ?? undefined}>
+                          <span>Đang trao đổi về <strong>{chatMessage.productTitle}</strong></span>
                         </div>
-                    : chatMessage.messageType === 'VIDEO'
-                      ? <div className={`message-bubble chat-media-bubble ${chatMessage.senderId === String(user.id) ? 'message-outgoing' : 'message-incoming'}`} key={chatMessage.id}>
-                          <video src={chatMessage.mapUrl ?? undefined} controls preload="metadata" aria-label="Video trao đổi trong cuộc trò chuyện" />
-                          <small>{formatTime(chatMessage.sentAt)}</small>
-                        </div>
-                    : isCallHistoryMessage(chatMessage)
-                      ? <CallHistoryMessage
-                          key={chatMessage.id}
-                          message={chatMessage}
-                          isOwnMessage={chatMessage.senderId === String(user.id)}
-                          onCallBack={startCallSafely}
-                          disabled={connection !== 'connected' || callState.status !== 'idle'}
-                        />
-                    : <div className={`message-bubble ${chatMessage.senderId === String(user.id) ? 'message-outgoing' : 'message-incoming'}`} key={chatMessage.id}>
-                        {chatMessage.content}<small>{formatTime(chatMessage.sentAt)}</small>
+                      )}
+                      <div className="chat-message-row">
+                        {chatMessage.messageType === 'LOCATION'
+                          ? <LocationMessage message={chatMessage} isOwnMessage={isOwnMessage} />
+                          : chatMessage.messageType === 'IMAGE'
+                            ? <div className={`message-bubble chat-media-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                <a href={chatMessage.mapUrl ?? undefined} target="_blank" rel="noreferrer" aria-label="Mở ảnh">
+                                  <img src={chatMessage.mapUrl ?? undefined} alt="Ảnh trao đổi trong cuộc trò chuyện" />
+                                </a>
+                                <small>{formatTime(chatMessage.sentAt)}</small>
+                              </div>
+                            : chatMessage.messageType === 'VIDEO'
+                              ? <div className={`message-bubble chat-media-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                  <video src={chatMessage.mapUrl ?? undefined} controls preload="metadata" aria-label="Video trao đổi trong cuộc trò chuyện" />
+                                  <small>{formatTime(chatMessage.sentAt)}</small>
+                                </div>
+                              : isCallHistoryMessage(chatMessage)
+                                ? <CallHistoryMessage
+                                    message={chatMessage}
+                                    isOwnMessage={isOwnMessage}
+                                    onCallBack={startCallSafely}
+                                    disabled={connection !== 'connected' || callState.status !== 'idle'}
+                                  />
+                                : <div className={`message-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                    {chatMessage.content}<small>{formatTime(chatMessage.sentAt)}</small>
+                                  </div>}
                       </div>
-                ))}
+                    </div>
+                  )
+                })}
               </div>
               {isPinningLocation && (
                 <div className="chat-location-pin-panel">
@@ -1210,7 +1362,7 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                     <MapPin size={18} />
                   </button>
                   <button type="button" aria-label="Ghim địa điểm Google Maps" title="Ghim địa điểm Google Maps" aria-expanded={isPinningLocation} onClick={() => { setIsPinningLocation((open) => !open); setLocationError('') }} disabled={connection !== 'connected'}>
-                    <Map size={18} />
+                    <MapIcon size={18} />
                   </button>
                 </div>
                 <input maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Viết tin nhắn..." aria-label="Nội dung tin nhắn" />
@@ -1306,6 +1458,16 @@ function formatCallDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+}
+
+function productFromConversation(conversation: ChatConversation): ChatProductContext {
+  return {
+    id: conversation.listingId,
+    title: conversation.listingTitle,
+    image: conversation.listingImage,
+    price: conversation.price,
+    giveaway: conversation.giveaway,
+  }
 }
 
 function isCallHistoryMessage(message: ChatMessage): boolean {
