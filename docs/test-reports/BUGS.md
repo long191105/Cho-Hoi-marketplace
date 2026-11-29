@@ -1,12 +1,20 @@
 # Bug và quan sát nghiệp vụ
 
-### BUG-002: JSON hỏng không dùng cấu trúc ApiError
-- Mức độ: Low
-- Endpoint/Chức năng: Các endpoint Auth nhận JSON (`POST /api/auth/register`, `/login`, ...)
-- Bước tái hiện: gửi `Content-Type: application/json` cùng body JSON không hợp lệ, ví dụ `{`, tới `POST /api/auth/register`.
-- Kết quả thực tế: trả 400 qua `DefaultHandlerExceptionResolver`; `ApiExceptionHandler` hiện chỉ xử lý `MethodArgumentNotValidException`, `BadCredentialsException` và `ResponseStatusException`, nên không tạo payload ApiError chuẩn của API.
-- Kết quả mong đợi: HTTP 400 với cấu trúc ApiError gồm status, error, message và path.
-- Test liên quan: `AuthHttpContractTest#malformedJsonUsesApiExceptionHandlerErrorFormat` (`@Disabled`)
+### BUG-002: ApiExceptionHandler không phủ các lỗi ngoài 3 loại đã xử lý
+- Mức độ: Medium
+- Endpoint/Chức năng: Các endpoint HTTP có thể phát sinh lỗi ngoài MethodArgumentNotValidException, BadCredentialsException và ResponseStatusException.
+- Bước tái hiện và kết quả đọc code:
+
+| Trường hợp | Cách xử lý hiện tại | HTTP và body thực tế | Có theo ApiError không? |
+|---|---|---|---|
+| JSON hỏng, ví dụ POST /api/auth/register với body { | Phát sinh HttpMessageNotReadableException; không có handler tương ứng. DefaultHandlerExceptionResolver chuyển lỗi 400 cho cơ chế lỗi mặc định của Spring Boot. | HTTP 400; body lỗi mặc định của Spring Boot gồm timestamp, status, error và path; không có message theo cấu hình mặc định. | Không. |
+| ID path sai kiểu, ví dụ GET /api/listings/abc | ListingController nhận ID dạng String, tự parse và ném ResponseStatusException với mã 400; trường hợp này không phát sinh MethodArgumentTypeMismatchException. | HTTP 400; ApiError gồm timestamp, status=400, error=Bad Request, message=Mã tin đăng không hợp lệ. và path=/api/listings/abc. | Có. |
+| Thiếu tham số bắt buộc (MissingServletRequestParameterException) | Các controller hiện có không khai báo @RequestParam bắt buộc; mọi query parameter đều không bắt buộc hoặc có giá trị mặc định, nên chưa có endpoint thật để phát sinh ngoại lệ này. Fixture chỉ có trong test dùng @RequestParam bắt buộc để kiểm tra cơ chế Spring. | Với fixture HTTP trong test: HTTP 400; body lỗi mặc định của Spring Boot gồm timestamp, status, error và path. | Không. |
+| Vi phạm ràng buộc DB, ví dụ giá vượt numeric(15,2) khi ghi tin | DataIntegrityViolationException không được ApiExceptionHandler xử lý; chưa xác minh bằng PostgreSQL. | Dự kiến HTTP 500; body lỗi mặc định của Spring Boot gồm timestamp, status, error và path. | Không. |
+| Lỗi không lường trước ném từ service mock | RuntimeException không được ApiExceptionHandler xử lý; HTTP thử nghiệm xác nhận lỗi được container chuyển tới trang lỗi mặc định của Spring Boot. | HTTP 500; body lỗi mặc định của Spring Boot gồm timestamp, status, error và path. | Không. |
+
+- Kết quả mong đợi của hợp đồng API: các lỗi trên được ánh xạ về cấu trúc ApiError gồm timestamp, status, error, message và path; các kiểm chứng DB vẫn thuộc nhóm 8.
+- Test liên quan: AuthHttpContractTest#malformedJsonUsesApiExceptionHandlerErrorFormat (@Disabled); ApiExceptionHandlerCoverageHttpTest#invalidPathIdUsesApiError; ApiExceptionHandlerCoverageHttpTest#missingRequiredRequestParameterUsesApiError (@Disabled); ApiExceptionHandlerCoverageHttpTest#unexpectedServiceExceptionUsesApiError (@Disabled).
 
 ## Quan sát/Câu hỏi nghiệp vụ
 
@@ -40,19 +48,19 @@
 - Lý do cần xác nhận: chưa có độ dài tối đa trong controller/service hoặc đặc tả; giới hạn phù hợp có thể phụ thuộc UX và hạ tầng tìm kiếm.
 - Test liên quan: `ListingServiceTest#searchPassesVeryLongKeywordIntoSpecificationWithoutTruncation`.
 
-### OBS-007: Listing price has no application-side upper bound or scale constraint
-- Code behavior: `CreateListingRequest.price` is `BigDecimal` with `@DecimalMin("0.00")`, but has no `@DecimalMax` or scale validation; `Listing.price` maps to `numeric(15,2)`. That column represents values through `9,999,999,999,999.99`. The existing test `ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision` uses `1,000,000,000,000.00`, which is within that range, so its name and prior report claim that this value exceeds the column precision are inaccurate.
-- A `POST /api/listings` request with all other required fields valid and a price above `9,999,999,999,999.99` (including JSON `1e308`) passes the visible DTO constraints and is expected to fail during PostgreSQL persistence with numeric overflow (SQLSTATE 22003), surfaced by Spring/Hibernate as a data-integrity exception such as `DataIntegrityViolationException`. The service mock test cannot confirm the actual persistence exception. A value with more than two fractional digits has no application-side rejection; PostgreSQL `numeric(15,2)` behavior on actual insert and response rounding still needs DB verification.
-- JSON nonnumeric values that cannot coerce to `BigDecimal` fail request deserialization (`HttpMessageNotReadableException`) and normally produce HTTP 400 through Spring's default handling; missing/null price fails bean validation (`MethodArgumentNotValidException`) and `ApiExceptionHandler#invalidRequest` returns 400. `ApiExceptionHandler` has no handler for a persistence overflow, so it does not map that exception to an API error/status; expected unhandled response is HTTP 500.
-- Conclusion: BUG nghi v?n, x?c minh ? nh?m 8. Code evidence: `CreateListingRequest`, `Listing.price`, `ListingService#create`, `ApiExceptionHandler#invalidRequest`, `ApiExceptionHandler#responseStatus`.
-- Related test: `ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision` (its fixture is not above the numeric column limit).
+### OBS-007: Giá tin đăng không có giới hạn trên hoặc giới hạn số chữ số thập phân ở tầng ứng dụng
+- Hành vi trong code: CreateListingRequest.price là BigDecimal, có @DecimalMin("0.00") nhưng không có @DecimalMax hoặc kiểm tra scale; Listing.price ánh xạ tới numeric(15,2), nhận giá trị tối đa 9,999,999,999,999.99. Test ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision dùng 1,000,000,000,000.00, vẫn nằm trong giới hạn cột; vì vậy tên test và kết luận cũ rằng giá trị này vượt độ chính xác cột là không đúng.
+- POST /api/listings với các trường khác hợp lệ và giá vượt 9,999,999,999,999.99 (kể cả JSON 1e308) vượt qua các ràng buộc DTO đang có và dự kiến lỗi tràn số khi ghi PostgreSQL (SQLSTATE 22003), thường được Spring/Hibernate chuyển thành lỗi toàn vẹn dữ liệu như DataIntegrityViolationException. Test mock service không xác nhận được ngoại lệ persistence thực tế. Giá có hơn hai chữ số thập phân không bị từ chối ở tầng ứng dụng; cần kiểm chứng bằng DB cách numeric(15,2) làm tròn khi ghi và giá trị trả về.
+- Giá JSON không chuyển được thành BigDecimal gây lỗi đọc request HttpMessageNotReadableException và thường trả HTTP 400 qua xử lý mặc định của Spring; giá bị thiếu/null không qua bean validation, MethodArgumentNotValidException, và ApiExceptionHandler#invalidRequest trả 400. ApiExceptionHandler không xử lý lỗi tràn khi ghi DB nên không ánh xạ thành ApiError; phản hồi không được xử lý dự kiến là HTTP 500.
+- Kết luận: nghi vấn, cần xác minh ở nhóm 8. Căn cứ code: CreateListingRequest, Listing.price, ListingService#create, ApiExceptionHandler#invalidRequest, ApiExceptionHandler#responseStatus.
+- Test liên quan: ListingServiceTest#serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision (dữ liệu test không vượt giới hạn numeric của cột).
 
-### OBS-008: SQL LIKE wildcard characters are not escaped in search keywords
-- Code behavior: `ListingService#search` inserts the normalized keyword directly between `%` characters and calls `CriteriaBuilder.like`; it does not escape `%` or `_`. A keyword `%` produces pattern `%%%`, which matches any non-null searchable text under SQL LIKE semantics. `_` remains a one-character wildcard.
-- Severity: Low. This may make searches broader than a user expects, but the current code does not establish that wildcard characters should be treated literally.
-- Specification test: `ListingServiceTest#searchTreatsPercentAsUnescapedLikeWildcardInSpecification` verifies pattern `%%%` using mocked Criteria APIs, without SQL.
+### OBS-008: Ký tự đại diện LIKE trong SQL không được thoát khỏi từ khóa tìm kiếm
+- Hành vi trong code: ListingService#search chèn trực tiếp từ khóa đã chuẩn hóa vào giữa các ký tự % rồi gọi CriteriaBuilder.like; code không thoát % hoặc _. Từ khóa % tạo mẫu %%%, khớp mọi nội dung tìm kiếm khác null theo quy tắc LIKE của SQL. Ký tự _ vẫn đại diện cho một ký tự.
+- Mức độ: Low. Cách này có thể làm phạm vi tìm kiếm rộng hơn người dùng mong đợi, nhưng code hiện tại không quy định rằng các ký tự đại diện phải được xem như ký tự thường.
+- Test specification: ListingServiceTest#searchTreatsPercentAsUnescapedLikeWildcardInSpecification kiểm tra mẫu %%% bằng Criteria API giả lập, không chạy SQL.
 
-### OBS-009: Public detail view counter uses entity read-modify-write
-- Code behavior: `ListingService#getActiveListing` reads the `Listing`, calls `Listing#incrementViews`, and relies on JPA dirty checking when the transaction commits. There is no atomic increment query, `@Version` field, or duplicate-view guard. Every successful public `GET /api/listings/{id}` increments views, including repeated requests by the same person and views by the seller; the endpoint does not require identity.
-- Risk: concurrent requests can read the same counter value and overwrite one another, losing increments. This is an observation; confirm the persistence behavior under concurrent DB requests in group 8 if required.
-- Code evidence: `ListingService#getActiveListing`, `Listing#incrementViews`, `Listing` (no `@Version`).
+### OBS-009: Bộ đếm lượt xem chi tiết công khai dùng cách đọc rồi ghi lại entity
+- Hành vi trong code: ListingService#getActiveListing đọc Listing, gọi Listing#incrementViews và dựa vào JPA dirty checking khi transaction commit. Không có câu lệnh tăng nguyên tử, trường @Version hoặc cơ chế bỏ lượt xem trùng. Mỗi GET /api/listings/{id} công khai thành công đều tăng lượt xem, kể cả người đó gọi lặp lại hoặc người bán tự xem; endpoint không yêu cầu đăng nhập.
+- Rủi ro: các request đồng thời có thể cùng đọc một giá trị bộ đếm rồi ghi đè nhau, làm mất lượt tăng. Đây là quan sát từ code; nếu cần, kiểm chứng persistence bằng request DB đồng thời ở nhóm 8.
+- Căn cứ code: ListingService#getActiveListing, Listing#incrementViews, Listing (không có @Version).

@@ -60,6 +60,7 @@ WebSocket `/ws/chat`: xác thực phiên, lưu/phát tin nhắn, chuyển tín h
 10. Frontend: e2e (Playwright)
 
 ## Quy tắc BẮT BUỘC
+- Mọi báo cáo và BUGS.md viết bằng tiếng Việt có dấu, mã hóa UTF-8 (không BOM nếu được). Khi ghi file bằng PowerShell phải chỉ định -Encoding utf8 hoặc dùng công cụ ghi file; sau khi ghi phải đọc lại kiểm tra không có ký tự '?' thay cho chữ có dấu. Không trộn tiếng Anh vào báo cáo (trừ tên lớp, phương thức, thuật ngữ kỹ thuật).
 - KHÔNG sửa code production để test pass. Test lộ bug thì GIỮ NGUYÊN kỳ vọng đúng, đánh dấu `@Disabled("BUG-xxx: lý do")`, ghi vào `docs/test-reports/BUGS.md`.
 - KHÔNG xóa, làm yếu assertion hay bỏ qua test đang có để đạt xanh.
 - KHÔNG đoán hành vi đúng. Đặc tả mơ hồ (vd: giới hạn OTP là bao nhiêu) thì đọc code, nếu vẫn không rõ thì HỎI người dùng và dừng.
