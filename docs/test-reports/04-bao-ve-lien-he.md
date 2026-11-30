@@ -33,11 +33,18 @@ Không phân biệt được trường hợp tin không tồn tại với tin kh
 
 Header `Cache-Control` thực tế của phản hồi `/phone`: `no-cache, no-store, max-age=0, must-revalidate`. Có `no-store`, không phát sinh quan sát thiếu header này.
 
-### Kiểm tra allowlist DTO
+### Mở rộng quét DTO
 
-Thêm `ContactDataExposureHttpTest#everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`. Test quét các class cấp cao nhất trong `com.example.demo.dto` từ classpath, gồm cả class và `record`. Quy ước phân loại: DTO có tên kết thúc bằng `Request` là request và bị loại khỏi tập response; các DTO cấp cao nhất còn lại trong package này được coi là response. Các class lồng nhau không thuộc phạm vi package trực tiếp.
+Mở rộng `ContactDataExposureHttpTest#everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`. Test lấy các handler từ `RequestMappingHandlerMapping`, đọc kiểu trả về từng method bằng `ResolvableType.forMethodReturnType(handler.getMethod(), handler.getBeanType())`, rồi tháo wrapper `HttpEntity`, `Iterable`, `Map`, `Optional` và mảng để thu kiểu payload. Package được quét được suy ra từ chính các kiểu payload này, không khai báo cứng là `dto`. Handler mapping hiện có 18 kiểu payload:
 
-Tên trường được so không phân biệt hoa thường với các cụm `phone`, `email`, `password`, `hash`, `token`, `secret`, `otp`. Khi có trường chưa duyệt, thông báo lỗi liệt kê `TênDTO.tênTrường`. Lần chạy chẩn đoán đầu phát hiện `AuthResponse.tokenType` còn thiếu lý do; đã thêm allowlist tường minh trước ba lượt xác nhận.
+- `com.example.demo.controller`: `HealthController$HealthResponse`.
+- `com.example.demo.dto`: `AdminReportResponse`, `AdminStatsResponse`, `AdminUserReportResponse`, `AdminUserResponse`, `AuthResponse`, `CategoryResponse`, `ChatConversationResponse`, `ChatMessageResponse`, `ChatReviewResponse`, `ChatReviewStatusResponse`, `ListingDraftRequest`, `ListingResponse`, `MessageResponse`, `NotificationFeedResponse`, `PhoneResponse`, `UserProfileResponse`, `UserSummary`.
+
+Do đó các package thực tế được quét là `com.example.demo.controller` và `com.example.demo.dto`. Test duyệt class file trong từng package, gồm cả class lồng có tên file `$`; chỉ nhận lớp thuộc `target/classes`, không nhận lớp test. Quy ước phân loại là hậu tố `Request` biểu thị request và bị bỏ qua, trừ kiểu được handler mapping trả về thật. Kiểu trả về được quét toàn bộ kể cả khi tên kết thúc bằng `Request`. Mỗi class/record khác trong package response được quét các trường khai báo trực tiếp; khi thiếu allowlist, assertion in tên đầy đủ DTO và trường.
+
+Tên trường không phân biệt hoa thường được dò theo `phone`, `email`, `password`, `hash`, `token`, `secret`, `otp`, `credential`, `contact`, `mobile`, `zalo`.
+
+`GET /api/listings/draft` trong `ListingController#getDraft()` trả `ResponseEntity<ListingDraftRequest>`. Trường `phone` là component của record `ListingDraftRequest` tại `backend/demo/src/main/java/com/example/demo/dto/ListingDraftRequest.java`; kiểu này nằm trong phạm vi quét vì là kiểu trả về thật dù tên có hậu tố `Request`. Đây là dữ liệu bản nháp riêng của người dùng đã xác thực, nên có ngoại lệ allowlist rõ ràng. Record lồng `ListingDraftRequest.DraftPhoto` cũng được quét.
 
 | DTO | Trường nhạy cảm | Lý do cho phép |
 |---|---|---|
@@ -46,8 +53,9 @@ Tên trường được so không phân biệt hoa thường với các cụm `p
 | `AuthResponse` | `tokenType` | Nhãn giao thức `Bearer`, không chứa giá trị token bí mật. |
 | `UserSummary` | `email` | Email nhận diện tài khoản trong phản hồi xác thực của chính người dùng. |
 | `AdminUserResponse` | `email` | Email phục vụ quản trị tài khoản; endpoint chỉ cho vai trò `ADMIN`. |
+| `ListingDraftRequest` | `phone` | Số điện thoại nằm trong bản nháp riêng của người dùng đã xác thực; endpoint `/draft` yêu cầu đăng nhập. |
 
-Không phát hiện trường nhạy cảm response nào ngoài allowlist. Request DTO được loại theo quy ước tên và được rà soát riêng ở mục `toString()` bên dưới.
+Không phát hiện trường có tên nhạy cảm nào khác ngoài allowlist. Các request DTO không được trả bởi controller vẫn bị loại theo hậu tố `Request`; ngoại lệ duy nhất hiện tại là `ListingDraftRequest` do controller thật trả về.
 
 ### Kiểm tra JSON qua HTTP
 
@@ -86,7 +94,7 @@ Thêm test cho các endpoint chưa có assertion tương tự. Dữ liệu mẫu
 | `System.out` trong mã backend | Không tìm thấy lời gọi trong `src/main/java`. | Không có vị trí ứng dụng cần liệt kê. |
 | `ListingPhoneVerticalSliceTest#activeListingReturnsPhoneThroughSecurityControllerAndRealService` | `System.out` trong test chỉ in header `Cache-Control` để ghi nhận giá trị thực tế. | Không in body, số điện thoại hoặc thông tin xác thực. |
 
-Trong lúc chạy test, logger DEBUG của Spring MVC có in biểu diễn DTO qua `toString()`, đã thấy `PhoneResponse[phone=0900000001]` và request `CreateListingRequest`. Đây là logger của framework và phụ thuộc mức log môi trường; xem `OBS-011`. Không thấy log OTP, mật khẩu, password hash hoặc giá trị token trong các lệnh log của mã ứng dụng đã rà soát.
+Trong lượt test hiện tại, logger DEBUG của Spring MVC in biểu diễn DTO qua `toString()`, gồm `PhoneResponse[phone=0900000001]` và request `CreateListingRequest`; đây là dữ liệu liên hệ nên ghi `OBS`, chưa thấy OTP, mật khẩu, password hash hoặc giá trị token trong log thực tế của lượt này. Đã rà tên tất cả `application*.properties`, `application*.yml` và `logback*.xml`: dự án có `application.properties` và `application-test.properties`, không có `logback*.xml`, không có chỉ thị `logging.level` trong cấu hình đã kiểm tra. Trong mã test không có chỗ đọc biến môi trường/hệ thống; ngoại lệ cấu hình test tìm thấy là `ApiExceptionHandlerCoverageHttpTest` đặt `debug=false` và `logging.level.root=ERROR` riêng cho lớp đó. Mức console mặc định của Spring Boot là `INFO`; chế độ debug hoặc cấu hình logger ở runtime có thể bật thêm một số logger framework mà không đổi mức root. Runner hiện có biến tên `DEBUG` (chỉ kiểm tra tên, không đọc giá trị); cấu hình ứng dụng cũng nạp `.env` tùy chọn, nhưng không mở hay đọc file này. Vì vậy DEBUG xuất hiện do cấu hình runtime ngoài cấu hình mặc định đã rà soát; chưa thể quy chính xác nguồn cho biến môi trường hay `.env` khi nội dung/giá trị đó bị loại khỏi phạm vi kiểm tra. Xem `OBS-011`.
 
 ### `toString()` của entity và DTO
 
@@ -100,13 +108,14 @@ Không phát hiện log trực tiếp OTP, mật khẩu, password hash hoặc to
 ## Quan sát/bug liên quan
 
 - **OBS-010:** `GET /api/admin/users` hiện trả email trong `AdminUserResponse`; endpoint yêu cầu `ADMIN`. Không trả phone hoặc password hash. Hành vi được ghi nhận theo yêu cầu, không gán bug.
-- **OBS-011:** DTO `record` có `toString()` chứa mọi component. Logger DEBUG của Spring MVC trong lượt test đã in số điện thoại từ `PhoneResponse`; request record có thể chứa email, phone, OTP, password hoặc credential Google. Chưa xác minh cấu hình log ngoài môi trường test. Nếu môi trường triển khai bật log DEBUG cho Spring MVC và log ra OTP/password/hash/token, cần phân loại lại là BUG High.
+- **OBS-011:** DTO `record` có `toString()` chứa mọi component. HTTP test ghi `PhoneResponse[phone=0900000001]` và request `CreateListingRequest` ở mức DEBUG qua `RequestResponseBodyMethodProcessor`. Các file cấu hình đã rà không đặt `logging.level`, không có `logback*.xml`, mức mặc định Spring Boot là `INFO`; lượt test có cấu hình DEBUG hiệu lực từ môi trường ngoài cấu hình mặc định. Runner có biến tên `DEBUG` và cấu hình ứng dụng import `.env` tùy chọn, nhưng không đọc giá trị biến hoặc nội dung `.env` nên chưa xác định chính xác nguồn. Spring Boot có thể bật thêm một số logger framework ở chế độ debug mà không đổi mức root ([tài liệu chính thức Spring Boot](https://docs.spring.io/spring-boot/reference/features/logging.html)). Log DEBUG thực tế có số điện thoại nên ghi `OBS`; lượt chạy này không thấy OTP, password, password hash hoặc token. Chỉ phân loại `BUG High` nếu log thực tế được xác nhận làm lộ dữ liệu bí mật đó.
 - Không có `BUG` mới từ các assertion JSON hoặc lát cắt `/phone`. Trạng thái không tồn tại và không `ACTIVE` dùng chung mã/message; header cache có `no-store`.
 
 ## Kết quả chạy
 
 - `ListingPhoneVerticalSliceTest`: 11 lượt test mỗi lần; chạy 3 lần liên tiếp, mỗi lần 0 fail, 0 error, 0 skip.
-- `ContactDataExposureHttpTest`: 12 lượt test mỗi lần; chạy 3 lần liên tiếp, mỗi lần 0 fail, 0 error, 0 skip.
+- Trước mở rộng 4B, `ContactDataExposureHttpTest`: 12 lượt test mỗi lần; chạy 3 lần liên tiếp, mỗi lần 0 fail, 0 error, 0 skip.
+- Nhóm 4B, `ContactDataExposureHttpTest`: 13 lượt test mỗi lần; chạy 3 lần liên tiếp bằng Maven offline/JDK 21, mỗi lần 0 fail, 0 error, 0 skip. Đặt `DEBUG=false` riêng cho tiến trình test để tránh log framework thừa; không đổi cấu hình dự án.
 - Toàn bộ backend suite: chạy đúng 1 lần bằng Maven offline với JDK 21 — 583 test, 0 fail, 0 error, 3 skipped.
 - Sau lượt suite duy nhất, chỉ đổi ID trong test fixture từ giá trị cố định sang ID sinh bằng `TestDataFactory.assignIdIfMissing`; không chạy suite lần hai theo quy tắc. Hai lớp test mới đã chạy lại đủ 3 lượt mỗi lớp với fixture hiện tại.
 - Không sửa mã production, không thêm dependency và không gọi dịch vụ mạng thật. Lượt chẩn đoán ban đầu của test allowlist thất bại vì thiếu lý do cho `AuthResponse.tokenType`; đã sửa allowlist, sau đó lớp mới đạt đủ ba lượt liên tiếp.
@@ -116,4 +125,4 @@ Không phát hiện log trực tiếp OTP, mật khẩu, password hash hoặc to
 - **Bỏ qua test mới cho `GET /api/listings/{id}`:** đã có `ListingLifecycleHttpTest#publicListingJsonOmitsPhoneEmailAndPasswordHash` với các assertion tương ứng.
 - **Chưa kiểm chứng bằng DB/PostgreSQL:** `/phone` dùng repository giả lập; các endpoint JSON dùng service giả lập. Không xác nhận tuần tự hóa qua persistence thật.
 - **Chưa kiểm tra log của môi trường triển khai:** phần rà soát log chỉ đọc source và ghi nhận log DEBUG quan sát được khi chạy test; không đọc cấu hình production hoặc `.env`.
-- **Bỏ qua mutation check:** theo yêu cầu, dành cho nhóm 04b.
+- **Mutation check:** chưa chạy ở commit riêng mở rộng allowlist; sẽ ghi đầy đủ từng mục a–h trong mục `Kiểm chứng đột biến` của lượt hoàn tất nhóm 4B.

@@ -571,9 +571,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1795977095.4991765,
-    "seen": 1795977345.4828188,
-    "ast_hash": "294cf22cde8f4649caa937d11bac434d",
+    "mtime": 1795979673.9210336,
+    "seen": 1796023256.766433,
+    "ast_hash": "62ce04dc7d0f6df6908370b5772a4eab",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -1609,9 +1609,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795973474.931397,
-    "seen": 1795974044.2481508,
-    "ast_hash": "b9892242d74551216f5f0737c6e18a0e",
+    "mtime": 1796022395.1137438,
+    "seen": 1796023256.7769604,
+    "ast_hash": "c8a6ffa961e4ab00a8f629c03c554815",
     "semantic_hash": ""
   },
   "DB/README.md": {
@@ -2268,18 +2268,6 @@
     "ast_hash": "28f57209e975e5f098d7701be2815d37",
     "semantic_hash": ""
   },
-  "docs/test-reports/00-khao-sat.md": {
-    "mtime": 1795947530.2168925,
-    "seen": 1795970114.0465665,
-    "ast_hash": "b4c5d828fa0770bca3dc1f901d101102",
-    "semantic_hash": ""
-  },
-  "frontend/AGENTS.md": {
-    "mtime": 1795946554.0289645,
-    "seen": 1795970114.0465665,
-    "ast_hash": "46b23cc9fb043146771ee2fa6636b0ac",
-    "semantic_hash": ""
-  },
   "frontend/public/videobanner.mp4": {
     "mtime": 1795800097.4051025,
     "seen": 1795970114.0480788,
@@ -2335,9 +2323,9 @@
     "semantic_hash": ""
   },
   "docs/test-reports/BUGS.md": {
-    "mtime": 1795977335.886381,
-    "seen": 1795977345.494331,
-    "ast_hash": "58a5fc1eace3ea1c2c6b1e971e1cb473",
+    "mtime": 1796023064.6672156,
+    "seen": 1796023256.7779617,
+    "ast_hash": "ec837e7a7a610e5447cacdd865cb025c",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/UserProfileIdorHttpTest.java": {
@@ -2371,9 +2359,45 @@
     "semantic_hash": ""
   },
   "docs/test-reports/03-vong-doi-tin.md": {
-    "mtime": 1795977335.886381,
-    "seen": 1795977345.494331,
-    "ast_hash": "7d2be1a31f73a9b324529a3dba45b195",
+    "mtime": 1795979545.1774688,
+    "seen": 1796023256.7779617,
+    "ast_hash": "fb0e4ac27b131697619427441a841ca5",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/ApiExceptionHandlerCoverageHttpTest.java": {
+    "mtime": 1795979214.95201,
+    "seen": 1796023256.764917,
+    "ast_hash": "6736aa1f47c490c771013663e981505b",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/ContactDataExposureHttpTest.java": {
+    "mtime": 1796023153.7124825,
+    "seen": 1796023256.764917,
+    "ast_hash": "8ba96285c627763bcb5d979519b8389a",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneSecurityTest.java": {
+    "mtime": 1795980140.9462316,
+    "seen": 1796023256.7654233,
+    "ast_hash": "c6f15d3947030088fff803901474196d",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneVerticalSliceTest.java": {
+    "mtime": 1796021892.170134,
+    "seen": 1796023256.7654233,
+    "ast_hash": "add139093fe6aeec66a87bb85fa1d9d8",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/test/java/com/example/testfixture/ApiExceptionHandlerTestApplication.java": {
+    "mtime": 1795979237.3763149,
+    "seen": 1796023256.766433,
+    "ast_hash": "3890b0e4a46429021e6337d94707890e",
+    "semantic_hash": ""
+  },
+  "docs/test-reports/04-bao-ve-lien-he.md": {
+    "mtime": 1796023243.7778168,
+    "seen": 1796023256.7779617,
+    "ast_hash": "32b8a191af1f14e6042e8f648dc52f3d",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

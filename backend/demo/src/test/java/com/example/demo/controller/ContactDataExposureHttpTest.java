@@ -9,17 +9,23 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
 import com.example.demo.dto.ChatConversationResponse;
 import com.example.demo.dto.ChatMessageResponse;
 import com.example.demo.dto.ChatReviewResponse;
+import com.example.demo.dto.ListingDraftRequest;
 import com.example.demo.dto.ListingResponse;
 import com.example.demo.dto.NotificationFeedResponse;
 import com.example.demo.dto.UserNotificationResponse;
@@ -33,10 +39,12 @@ import com.example.demo.support.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.ResolvableType;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -44,6 +52,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
 
@@ -52,17 +62,27 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     private static final String CONTACT_EMAIL = "contact-leak-check@example.test";
     private static final String PASSWORD_HASH = "private-password-hash-for-test";
     private static final Pattern SENSITIVE_FIELD_NAME = Pattern.compile(
-            "(?i).*(phone|email|password|hash|token|secret|otp).*");
+            "(?i).*(phone|email|password|hash|token|secret|otp|credential|contact|mobile|zalo).*");
 
     private static final Map<String, String> RESPONSE_FIELD_ALLOWLIST = Map.of(
-            "PhoneResponse.phone", "Chỉ là số được trả từ endpoint đã đăng nhập /api/listings/{id}/phone.",
-            "AuthResponse.accessToken", "Token truy cập là dữ liệu bắt buộc trong phản hồi xác thực.",
-            "AuthResponse.tokenType", "Nhãn giao thức Bearer, không chứa giá trị token bí mật.",
-            "UserSummary.email", "Email nhận diện tài khoản trong phản hồi xác thực của chính người dùng.",
-            "AdminUserResponse.email", "Email phục vụ quản trị tài khoản; endpoint chỉ dành cho ADMIN.");
+            "com.example.demo.dto.PhoneResponse#phone",
+            "Chỉ là số được trả từ endpoint đã đăng nhập /api/listings/{id}/phone.",
+            "com.example.demo.dto.AuthResponse#accessToken",
+            "Token truy cập là dữ liệu bắt buộc trong phản hồi xác thực.",
+            "com.example.demo.dto.AuthResponse#tokenType",
+            "Nhãn giao thức Bearer, không chứa giá trị token bí mật.",
+            "com.example.demo.dto.UserSummary#email",
+            "Email nhận diện tài khoản trong phản hồi xác thực của chính người dùng.",
+            "com.example.demo.dto.AdminUserResponse#email",
+            "Email phục vụ quản trị tài khoản; endpoint chỉ dành cho ADMIN.",
+            "com.example.demo.dto.ListingDraftRequest#phone",
+            "Số điện thoại nằm trong bản nháp riêng của người dùng đã xác thực.");
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private RequestMappingHandlerMapping handlerMapping;
 
     @Autowired
     private JwtTestTokens tokens;
@@ -113,30 +133,61 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
 
     @Test
     void everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason() throws Exception {
-        Resource[] resources = new PathMatchingResourcePatternResolver()
-                .getResources("classpath*:com/example/demo/dto/*.class");
+        Set<Class<?>> returnedTypes = controllerResponseTypes(handlerMapping);
+        assertTrue(returnedTypes.contains(ListingDraftRequest.class),
+                "Handler mapping phải nhận diện ListingDraftRequest là kiểu trả về GET /api/listings/draft.");
+
+        Set<String> responsePackages = new TreeSet<>();
+        returnedTypes.stream().map(Class::getPackageName).forEach(responsePackages::add);
+
         java.util.ArrayList<String> violations = new java.util.ArrayList<>();
         int responseDtoCount = 0;
 
-        for (Resource resource : resources) {
-            String filename = resource.getFilename();
-            if (filename == null || filename.contains("$") || !filename.endsWith(".class")) continue;
-            String simpleName = filename.substring(0, filename.length() - ".class".length());
-            if (simpleName.endsWith("Request")) continue;
+        // Quét mọi lớp trong package có kiểu payload controller trả về; class file dạng $ cũng gồm kiểu lồng.
+        // Theo quy ước, tên kết thúc bằng Request là request trừ khi handler thật sự trả kiểu đó.
+        for (String packageName : responsePackages) {
+            String packagePath = packageName.replace('.', '/');
+            Resource[] resources = new PathMatchingResourcePatternResolver()
+                    .getResources("classpath*:" + packagePath + "/*.class");
+            for (Resource resource : resources) {
+                String filename = resource.getFilename();
+                if (filename == null || !filename.endsWith(".class")
+                        || filename.equals("package-info.class") || filename.equals("module-info.class")) {
+                    continue;
+                }
+                String typeName = filename.substring(0, filename.length() - ".class".length());
+                Class<?> dtoClass = Class.forName(packageName + "." + typeName, false,
+                        Thread.currentThread().getContextClassLoader());
+                if (!isApplicationClass(dtoClass)) continue;
+                if (dtoClass.getSimpleName().endsWith("Request") && !returnedTypes.contains(dtoClass)) continue;
 
-            responseDtoCount++;
-            Class<?> dtoClass = Class.forName("com.example.demo.dto." + simpleName);
-            for (java.lang.reflect.Field field : dtoClass.getDeclaredFields()) {
-                if (!SENSITIVE_FIELD_NAME.matcher(field.getName()).matches()) continue;
-                String fieldKey = dtoClass.getSimpleName() + "." + field.getName();
-                String reason = RESPONSE_FIELD_ALLOWLIST.get(fieldKey);
-                if (reason == null || reason.isBlank()) violations.add(fieldKey);
+                responseDtoCount++;
+                for (java.lang.reflect.Field field : dtoClass.getDeclaredFields()) {
+                    if (!SENSITIVE_FIELD_NAME.matcher(field.getName()).matches()) continue;
+                    String fieldKey = dtoClass.getName() + "#" + field.getName();
+                    String reason = RESPONSE_FIELD_ALLOWLIST.get(fieldKey);
+                    if (reason == null || reason.isBlank()) violations.add(fieldKey.replace('$', '.')
+                            .replace("#", "."));
+                }
             }
         }
 
-        assertTrue(responseDtoCount > 0, "Phải quét được các DTO phản hồi trong package dto.");
+        assertTrue(responseDtoCount > 0, "Phải quét được kiểu phản hồi trong package của payload controller.");
         assertTrue(violations.isEmpty(),
                 () -> "DTO có trường nhạy cảm chưa được allowlist tường minh: " + String.join(", ", violations));
+    }
+
+    @Test
+    void draftResponseMayReturnTheCurrentOwnersContactPhone() throws Exception {
+        ListingDraftRequest draft = new ListingDraftRequest(
+                null, null, null, null, null, null, null, null, null, null,
+                CONTACT_PHONE, null, false, false, List.of(), null, 1);
+        when(listingDraftService.getCurrentDraft()).thenReturn(draft);
+
+        mockMvc.perform(get("/api/listings/draft")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(memberToken)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value(CONTACT_PHONE));
     }
 
     @Test
@@ -317,6 +368,38 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
 
     private static String bearer(String token) {
         return "Bearer " + token;
+    }
+
+    private static Set<Class<?>> controllerResponseTypes(RequestMappingHandlerMapping mapping) {
+        Set<Class<?>> responseTypes = new HashSet<>();
+        for (HandlerMethod handler : mapping.getHandlerMethods().values()) {
+            ResolvableType returnType = ResolvableType.forMethodReturnType(
+                    handler.getMethod(), handler.getBeanType());
+            collectResponseTypes(returnType, responseTypes);
+        }
+        return responseTypes;
+    }
+
+    private static void collectResponseTypes(ResolvableType type, Set<Class<?>> responseTypes) {
+        Class<?> rawType = type.resolve();
+        if (rawType == null || rawType == void.class) return;
+        if (HttpEntity.class.isAssignableFrom(rawType)
+                || Iterable.class.isAssignableFrom(rawType)
+                || Map.class.isAssignableFrom(rawType)
+                || java.util.Optional.class.isAssignableFrom(rawType)) {
+            Arrays.stream(type.getGenerics()).forEach(generic -> collectResponseTypes(generic, responseTypes));
+            return;
+        }
+        if (rawType.isArray()) {
+            collectResponseTypes(ResolvableType.forClass(rawType.getComponentType()), responseTypes);
+            return;
+        }
+        if (rawType.getName().startsWith("com.example.demo.")) responseTypes.add(rawType);
+    }
+
+    private static boolean isApplicationClass(Class<?> candidate) {
+        return ListingController.class.getProtectionDomain().getCodeSource().getLocation()
+                .equals(candidate.getProtectionDomain().getCodeSource().getLocation());
     }
 
     private static long nextId() {
