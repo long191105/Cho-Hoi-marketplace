@@ -343,29 +343,26 @@ class ListingServiceTest {
                 pendingListing,
                 ListingStatus.REJECTED,
                 "Thiếu hình ảnh rõ nét.");
-        verify(listingRepository).delete(pendingListing);
-        verify(listingReportRepository).deleteAllByListingId(41L);
-        verify(userNotificationRepository).deleteAllByTargetIdAndTypeIn(
-                "41",
-                List.of(UserNotificationType.LISTING_APPROVED, UserNotificationType.LISTING_REJECTED));
+        assertEquals(ListingStatus.REJECTED, pendingListing.getStatus());
+        assertEquals("Thiếu hình ảnh rõ nét.", pendingListing.getReviewReason());
+        verify(listingRepository, never()).delete(any(Listing.class));
     }
 
     @Test
     @Tag("TC-LST-014")
-    void rejectingListingAlsoDeletesConversationNotificationsAndConversations() {
+    void rejectingListingKeepsListingAndConversationData() {
         UserAccount buyer = new UserAccount("Buyer", "buyer@example.com", "hashed", null, UserRole.MEMBER);
         ReflectionTestUtils.setField(buyer, "id", 8L);
         ChatConversation conversation = new ChatConversation(pendingListing, buyer, seller);
         ReflectionTestUtils.setField(conversation, "id", 52L);
         when(listingRepository.findById(41L)).thenReturn(java.util.Optional.of(pendingListing));
-        when(chatConversationRepository.findAllByListingId(41L)).thenReturn(List.of(conversation));
 
         listingService.moderate(41L, ListingStatus.REJECTED, "Tin không phù hợp.");
 
-        verify(userNotificationRepository).deleteAllByTargetIdInAndType(
-                List.of("52"), UserNotificationType.NEW_MESSAGE);
-        verify(chatConversationRepository).deleteAll(List.of(conversation));
-        verify(listingRepository).delete(pendingListing);
+        assertEquals(ListingStatus.REJECTED, pendingListing.getStatus());
+        assertEquals("Tin không phù hợp.", pendingListing.getReviewReason());
+        verifyNoInteractions(chatConversationRepository);
+        verify(listingRepository, never()).delete(any(Listing.class));
     }
 
     @Test
@@ -725,18 +722,18 @@ class ListingServiceTest {
 
     @Test
     @Tag("TC-LST-014")
-    void rejectedPendingListingIsDeletedAndCannotBeViewedPublicly() {
-        when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing), Optional.empty());
-        when(chatConversationRepository.findAllByListingId(41L)).thenReturn(List.of());
+    void rejectedPendingListingIsKeptAndCannotBeViewedPublicly() {
+        when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing));
 
         ListingResponse moderationResponse = listingService.moderate(41L, ListingStatus.REJECTED, "Chưa đạt yêu cầu.");
         ResponseStatusException publicLookup = assertThrows(
                 ResponseStatusException.class, () -> listingService.getActiveListing(41L));
 
         assertEquals("REJECTED", moderationResponse.status());
+        assertEquals(ListingStatus.REJECTED, pendingListing.getStatus());
+        assertEquals("Chưa đạt yêu cầu.", pendingListing.getReviewReason());
         assertEquals(HttpStatus.NOT_FOUND, publicLookup.getStatusCode());
-        verify(listingRepository).delete(pendingListing);
-        verify(listingReportRepository).deleteAllByListingId(41L);
+        verify(listingRepository, never()).delete(any(Listing.class));
     }
 
     @ParameterizedTest

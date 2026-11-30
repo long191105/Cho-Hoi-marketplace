@@ -124,7 +124,7 @@ class ListingReportServiceTest {
 
         assertEquals(ListingReportStatus.RESOLVED.name(), response.status());
         verify(listing).changeStatus(ListingStatus.REJECTED, "Tin đã bị gỡ sau khi xử lý báo cáo vi phạm.");
-        verify(listingService).deleteRejectedListingAndRelatedData(listing);
+        verify(listingService, never()).deleteRejectedListingAndRelatedData(listing);
     }
 
     @Test

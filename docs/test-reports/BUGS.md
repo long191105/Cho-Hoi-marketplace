@@ -28,13 +28,13 @@
 - Kết quả mong đợi của hợp đồng API: các lỗi trên được ánh xạ về cấu trúc ApiError gồm timestamp, status, error, message và path; các kiểm chứng DB vẫn thuộc nhóm 8.
 - Test liên quan: AuthHttpContractTest#malformedJsonUsesApiExceptionHandlerErrorFormat (@Disabled); ApiExceptionHandlerCoverageHttpTest#invalidPathIdUsesApiError; ApiExceptionHandlerCoverageHttpTest#missingRequiredRequestParameterUsesApiError (@Disabled); ApiExceptionHandlerCoverageHttpTest#unexpectedServiceExceptionUsesApiError (@Disabled).
 
-### BUG-003: Xử lý REMOVE_LISTING xóa vĩnh viễn tin bị báo cáo
-- Mức độ: Medium
-- Endpoint/Chức năng: PATCH /api/admin/reports/{id}, action REMOVE_LISTING.
-- Bước tái hiện: Tạo báo cáo OPEN cho một tin ACTIVE và xử lý báo cáo bằng REMOVE_LISTING.
-- Kết quả thực tế: ListingReportService đổi tin sang REJECTED và ghi lý do, rồi gọi ListingService#deleteRejectedListingAndRelatedData; phương thức đó xóa thông báo, hội thoại, báo cáo liên quan và bản ghi tin.
-- Kết quả mong đợi: Tin vẫn được lưu ở trạng thái REJECTED cùng lý do gỡ theo yêu cầu kiểm duyệt báo cáo.
-- Test liên quan: AdminReportServiceTest#removeListingKeepsRejectedListingAndItsReasonInsteadOfDeletingIt (@Disabled).
+### BUG-003: Tin bị từ chối bị xóa khỏi mục Tin của tôi — Đã khắc phục
+- Mức độ: High
+- Endpoint/Chức năng: Kiểm duyệt tin và xử lý báo cáo tin.
+- Bước tái hiện: Admin duyệt/từ chối tin PENDING hoặc xử lý báo cáo bằng REMOVE_LISTING.
+- Kết quả cũ: Tin chuyển `REJECTED` rồi bị xóa vĩnh viễn cùng dữ liệu liên quan, nên không xuất hiện trong mục `Bị từ chối`.
+- Kết quả mới: Tin giữ nguyên bản ghi, trạng thái `REJECTED` và lý do từ chối; không xuất hiện công khai nhưng có trong mục Tin của tôi.
+- Test liên quan: `ListingServiceTest`, `ListingReportServiceTest`, `AdminReportServiceTest`.
 
 ## Quan sát/Câu hỏi nghiệp vụ
 

@@ -505,15 +505,15 @@
     "semantic_hash": "45f55878cc2fbf149a256625c5d8eac5"
   },
   "backend/demo/src/main/java/com/example/demo/service/ListingReportService.java": {
-    "mtime": 1795862321.9040806,
-    "seen": 1795970114.0303388,
-    "ast_hash": "cad09694c6e69430e3a522b9222f51ef",
+    "mtime": 1796032987.05862,
+    "seen": 1796033582.4832716,
+    "ast_hash": "a51cfc3678878a4d39f0bff7467b5750",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/ListingService.java": {
-    "mtime": 1796023376.4473977,
-    "seen": 1796023961.3247333,
-    "ast_hash": "4b52ff0297c747edd88893d154673e31",
+    "mtime": 1796032987.044855,
+    "seen": 1796033582.4832716,
+    "ast_hash": "4981fcbca4f560bbbcec0ecafa9e0955",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/UserNotificationService.java": {
@@ -565,15 +565,15 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingReportServiceTest.java": {
-    "mtime": 1795857867.0249841,
-    "seen": 1795970114.0303388,
-    "ast_hash": "4317b828d244a26298aaa8c498ad0f1b",
+    "mtime": 1796032987.0996988,
+    "seen": 1796033582.4863784,
+    "ast_hash": "735572283ad4133f65efeffc38a91b9e",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1796031848.884353,
-    "seen": 1796031854.0360363,
-    "ast_hash": "18ed4e4e678680da3b2e01b86ed4b7b1",
+    "mtime": 1796033516.6871836,
+    "seen": 1796033582.4863784,
+    "ast_hash": "e81e3b6c242c9742c0cd72c76e75f3f3",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -2323,9 +2323,9 @@
     "semantic_hash": ""
   },
   "docs/test-reports/BUGS.md": {
-    "mtime": 1796030435.1884665,
-    "seen": 1796030478.00844,
-    "ast_hash": "3662947594f62c30e2adf4a87215195a",
+    "mtime": 1796032996.13715,
+    "seen": 1796033582.4972718,
+    "ast_hash": "d92b01653d1309d94dab3248911c6b82",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/UserProfileIdorHttpTest.java": {
@@ -2359,9 +2359,9 @@
     "semantic_hash": ""
   },
   "docs/test-reports/03-vong-doi-tin.md": {
-    "mtime": 1795979545.1774688,
-    "seen": 1796023256.7779617,
-    "ast_hash": "fb0e4ac27b131697619427441a841ca5",
+    "mtime": 1796032249.365647,
+    "seen": 1796033582.4972718,
+    "ast_hash": "817b9822d97f81714da976a92b7d0bc1",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ApiExceptionHandlerCoverageHttpTest.java": {
@@ -2413,9 +2413,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/AdminReportServiceTest.java": {
-    "mtime": 1796025751.465561,
-    "seen": 1796025900.5008683,
-    "ast_hash": "09a6e9371086df56d92de545ac0ec08d",
+    "mtime": 1796032987.11086,
+    "seen": 1796033582.4853683,
+    "ast_hash": "d64e71b9f1e799551ad4b5366c25802a",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/CategoryServiceTest.java": {

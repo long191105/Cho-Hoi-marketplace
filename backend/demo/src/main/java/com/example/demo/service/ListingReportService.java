@@ -119,11 +119,7 @@ public class ListingReportService {
                 report.setStatus(ListingReportStatus.RESOLVED);
             }
         }
-        AdminReportResponse response = AdminReportResponse.from(reportRepository.save(report));
-        if (action == AdminReportAction.REMOVE_LISTING) {
-            listingService.deleteRejectedListingAndRelatedData(listing);
-        }
-        return response;
+        return AdminReportResponse.from(reportRepository.save(report));
     }
 
     @Transactional(readOnly = true)

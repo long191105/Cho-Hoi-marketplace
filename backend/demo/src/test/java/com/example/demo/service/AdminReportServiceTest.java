@@ -164,7 +164,6 @@ class AdminReportServiceTest {
         verifyNoInteractions(listingModerationService);
     }
 
-    @Disabled("BUG-003: REMOVE_LISTING xóa vĩnh viễn tin thay vì giữ tin REJECTED cùng lý do")
     @Test
     void removeListingKeepsRejectedListingAndItsReasonInsteadOfDeletingIt() {
         ListingReport report = openListingReport();

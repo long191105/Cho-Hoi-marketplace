@@ -274,11 +274,7 @@ public class ListingService {
         }
         listing.changeStatus(status, reason);
         notificationService.notifyListingStatus(listing.getSeller(), listing, status, reason);
-        ListingResponse response = ListingResponse.from(listing);
-        if (status == ListingStatus.REJECTED) {
-            deleteRejectedListingAndRelatedData(listing);
-        }
-        return response;
+        return ListingResponse.from(listing);
     }
 
     public void deleteRejectedListingAndRelatedData(Listing listing) {
