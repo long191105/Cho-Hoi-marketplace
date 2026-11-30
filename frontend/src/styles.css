@@ -647,7 +647,7 @@ img { display: block; max-width: 100%; }
 .detail-image-viewer-toolbar button { display: grid; width: 42px; height: 42px; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / 35%); border-radius: 50%; background: rgb(255 255 255 / 10%); color: #fff; }
 .detail-image-viewer-stage { position: relative; display: grid; min-height: 0; place-items: center; }
 .detail-image-viewer-stage > img { display: block; width: auto; height: auto; max-width: calc(100vw - 72px); max-height: calc(100dvh - 180px); object-fit: contain; }
-.detail-image-viewer-arrow { position: absolute; top: 50%; display: grid; width: 48px; height: 48px; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(20 24 20 / 60%); color: #fff; transform: translateY(-50%); }
+.detail-image-viewer-arrow { position: absolute; top: 50%; z-index: 2; display: grid; width: 48px; height: 48px; place-items: center; padding: 0; border: 1px solid rgb(255 255 255 / 45%); border-radius: 50%; background: rgb(20 24 20 / 60%); color: #fff; cursor: pointer; pointer-events: auto; transform: translateY(-50%); }
 .detail-image-viewer-previous { left: 12px; }
 .detail-image-viewer-next { right: 12px; }
 .detail-image-viewer-thumbnails { display: flex; justify-content: center; gap: 8px; overflow-x: auto; padding: 4px; }
