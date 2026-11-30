@@ -16,6 +16,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -101,6 +102,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-019")
     void googleLoginCreatesAVerifiedGoogleAccountWhenEmailIsNew() {
         GoogleIdentity identity = new GoogleIdentity(
                 "google-sub", "newperson@gmail.com", "New Person", "https://google.example/avatar.png");
@@ -137,6 +139,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-022")
     void googleLoginRejectsALockedExistingAccount() {
         UserAccount user = new UserAccount(
                 "Test User", "person@gmail.com", "hashed-password", null,
@@ -155,6 +158,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-022")
     void googleLoginRejectsLinkingAnEmailAlreadyBoundToAnotherGoogleAccount() {
         UserAccount user = new UserAccount(
                 "Test User", "person@gmail.com", "hashed-password", null,
@@ -188,6 +192,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-002")
     void registrationRejectsNonGmailAddresses() {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -198,6 +203,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-005")
     void registrationRejectsAnEmailThatAlreadyHasAnAccount() {
         when(userAccountRepository.existsByEmailIgnoreCase("person@gmail.com")).thenReturn(true);
 
@@ -210,6 +216,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-007")
     void registrationCannotResendOtpDuringCooldown() {
         Instant now = Instant.now();
         PendingRegistration pending = new PendingRegistration(
@@ -233,6 +240,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-001")
     void registrationStoresPendingAccountAndEmailsOtpWithoutCreatingUser() {
         when(userAccountRepository.existsByEmailIgnoreCase("person@gmail.com")).thenReturn(false);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.empty());
@@ -256,6 +264,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-009")
     void validOtpCreatesUserAndRemovesPendingRegistration() {
         PendingRegistration pending = new PendingRegistration(
                 "person@gmail.com",
@@ -282,6 +291,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-012")
     void expiredOtpCannotCreateAnAccount() {
         Instant now = Instant.now();
         PendingRegistration pending = new PendingRegistration(
@@ -305,6 +315,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-011")
     void otpVerificationIsBlockedAfterMaximumFailedAttempts() {
         Instant now = Instant.now();
         PendingRegistration pending = new PendingRegistration(
@@ -329,6 +340,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-008")
     void resendAfterCooldownRenewsOtpAndResetsFailedAttempts() {
         Instant lastSentAt = Instant.now().minusSeconds(61);
         PendingRegistration pending = new PendingRegistration(
@@ -357,6 +369,7 @@ class AuthServiceTest {
     }
 
     @Test
+    @Tag("TC-AUTH-010")
     void invalidOtpIncrementsAttemptCounter() {
         PendingRegistration pending = new PendingRegistration(
                 "person@gmail.com",

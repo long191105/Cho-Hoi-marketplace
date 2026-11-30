@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class JwtAuthenticationFilterTest {
 
     @Test
+    @Tag("TC-AUTH-031")
     void lockedAccountsCanReadPublicPagesAndNotificationsOnly() {
         assertAllowed("GET", "/api/listings");
         assertAllowed("GET", "/api/listings/42");
@@ -25,6 +27,12 @@ class JwtAuthenticationFilterTest {
         assertDenied("GET", "/api/favorites");
         assertDenied("GET", "/api/chat/conversations");
         assertDenied("PATCH", "/api/notifications/invalid/read");
+    }
+
+    @Test
+    @Tag("TC-AUTH-031")
+    void lockedUserCannotUsePhoneEndpoint() {
+        assertDenied("GET", "/api/listings/42/phone");
     }
 
     private static void assertAllowed(String method, String path) {
