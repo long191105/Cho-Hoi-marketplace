@@ -89,6 +89,16 @@ WebSocket `/ws/chat`: xác thực phiên, lưu/phát tin nhắn, chuyển tín h
 4. Commit riêng cho nhóm: `test(<nhom>): <mô tả>`.
 5. DỪNG và chờ người dùng xác nhận trước khi sang nhóm tiếp theo.
 
+
+## Quy tắc chạy test để tiết kiệm thời gian
+- Trong lúc viết: chỉ chạy lớp test đang làm (`-Dtest=TênLớp`), dùng Maven offline `-o` khi dependency đã đủ.
+- Chống flaky: chạy các lớp test MỚI hoặc được sửa 3 lần liên tiếp. KHÔNG chạy 3 lần toàn bộ suite.
+- Cuối nhóm: chạy TOÀN BỘ suite đúng 1 lần để xác nhận tổng số và 0 fail.
+- Mutation check: chỉ làm khi prompt yêu cầu rõ. Mỗi mutation chỉ chạy lớp test liên quan, không chạy toàn bộ suite.
+- Không chạy lại những gì không đổi. Không build frontend trong các nhóm backend.
+- Nếu một lệnh chạy quá 10 phút, dừng lại và báo cáo đang kẹt ở đâu thay vì chạy tiếp.
+- Quy tắc này ghi đè mọi chỗ trong prompt ghi "chạy toàn bộ suite 3 lần".
+
 ## Định dạng báo cáo bug (BUGS.md)
 ```
 ### BUG-001: <tiêu đề ngắn>

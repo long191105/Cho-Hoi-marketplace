@@ -1,17 +1,17 @@
 # Graph Report - student-parttime-marketplace  (2026-11-30)
 
 ## Corpus Check
-- 241 files · ~292,775 words
+- 242 files · ~293,233 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 43 file(s) not represented in the graph (top: .woff2 10, (none) 9, .drawio 8)
 
 ## Summary
-- 2588 nodes · 8486 edges · 101 communities (59 shown, 42 thin omitted)
-- Extraction: 83% EXTRACTED · 17% INFERRED · 0% AMBIGUOUS · INFERRED: 1456 edges (avg confidence: 0.85)
+- 2588 nodes · 8516 edges · 93 communities (59 shown, 34 thin omitted)
+- Extraction: 83% EXTRACTED · 17% INFERRED · 0% AMBIGUOUS · INFERRED: 1457 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `64c86d5a`
+- Built from commit: `6fc83418`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,13 +26,15 @@
 - UserReport
 - org.junit.jupiter.api.Test
 - package.json
+- BrevoEmailService.java
 - SellPage.tsx
 - .updateAdminStatus
 - Listing
-- NotificationController
+- ReportController.java
 - Listing
+- CallIceServerService
 - AdminReportAction
-- ChatWebSocketHandler.java
+- JwtAuthenticationFilter.java
 - ListingDraftService
 - ListingController
 - SecurityConfig.java
@@ -43,6 +45,7 @@
 - .process
 - compilerOptions
 - ListingService
+- ListingServiceTest
 - org.springframework.data.jpa.repository.JpaRepository
 - org.springframework.transaction.annotation.Transactional
 - org.junit.jupiter.api.BeforeEach
@@ -62,7 +65,7 @@
 - App
 - ref_node_fs
 - parseColor
-- DemoApplication.java
+- ListingPhoneApiTest
 - sloplint-render.mjs
 - capture.mjs
 - UserReportStatus
@@ -70,7 +73,7 @@
 - install.mjs
 - MyListingsPage.tsx
 - .loginWithGoogle
-- ListingServiceTest.java
+- PhoneResponse
 - clsLits
 - twGroup
 - picture.mjs
@@ -78,39 +81,29 @@
 - imagegen.mjs
 - UserAccountRepository
 - checkTailwind
-- ListingReportRepository
+- UserReportService.java
 - AdminPage.tsx
 - install-hook.mjs
-- ChatService.java
 - interface
 - UserProfileServiceTest
 - tailwind-fail/Hero.tsx
-- org.springframework.web.bind.annotation.RestController
+- AdminController.java
 - Feature.vue
-- ListingServiceTest
 - BrevoEmailService
-- org.springframework.stereotype.Service
-- BrevoEmailService.java
+- JwtService
 - org.springframework.http.ResponseEntity
-- Favorite
 - AdminStatsResponse.java
 - vercel.json
 - AbstractSecuredMvcTest
 - ContactDataExposureHttpTest.java
-- .getId
-- ListingController.java
+- ChatConversation
 - UserAccount
 - UserReportService
-- ChatWebSocketConfig.java
 - AdminControllerHttpTest
+- org.junit.jupiter.params.ParameterizedTest
 - org.junit.jupiter.api.Test
-- .submitReview
 - AdminController
-- ListingLifecycleHttpTest
-- .isAllowedForLockedUser
-- AuthResponse
-- CurrentUserService
-- .rejectsTamperedTokens
+- UserAccountRepository
 
 ## God Nodes (most connected - your core abstractions)
 1. `UserAccount` - 130 edges
@@ -129,29 +122,25 @@
   frontend/src/pages/SellPage.tsx → .agents/skills/hallmark/scripts/theme.mjs
 - `ReportButtonProps` --references--> `MarketplaceApi`  [EXTRACTED]
   frontend/src/components/ReportButton.tsx → frontend/src/services/MarketplaceApi.ts
-- `AuthServiceAdditionalTest` --references--> `AuthService`  [EXTRACTED]
-  backend/demo/src/test/java/com/example/demo/service/AuthServiceAdditionalTest.java → backend/demo/src/main/java/com/example/demo/service/AuthService.java
-- `AuthServiceAdditionalTest` --references--> `BrevoEmailService`  [EXTRACTED]
-  backend/demo/src/test/java/com/example/demo/service/AuthServiceAdditionalTest.java → backend/demo/src/main/java/com/example/demo/service/BrevoEmailService.java
-- `AuthServiceTest` --references--> `AuthService`  [EXTRACTED]
-  backend/demo/src/test/java/com/example/demo/service/AuthServiceTest.java → backend/demo/src/main/java/com/example/demo/service/AuthService.java
+- `OwnershipVerticalSliceTest` --references--> `ApiExceptionHandler`  [EXTRACTED]
+  backend/demo/src/test/java/com/example/demo/controller/OwnershipVerticalSliceTest.java → backend/demo/src/main/java/com/example/demo/controller/ApiExceptionHandler.java
+- `OwnershipVerticalSliceTest` --references--> `ChatController`  [EXTRACTED]
+  backend/demo/src/test/java/com/example/demo/controller/OwnershipVerticalSliceTest.java → backend/demo/src/main/java/com/example/demo/controller/ChatController.java
+- `OwnershipVerticalSliceTest` --references--> `ListingController`  [EXTRACTED]
+  backend/demo/src/test/java/com/example/demo/controller/OwnershipVerticalSliceTest.java → backend/demo/src/main/java/com/example/demo/controller/ListingController.java
 
 ## Import Cycles
 - None detected.
 
-## Communities (101 total, 42 thin omitted)
+## Communities (93 total, 34 thin omitted)
 
 ### Community 0 - "instant"
 Cohesion: 0.06
-Nodes (13): CategoryInitializer, CategoryResponse, UserNotificationResponse, Category, UserNotification, UserNotificationType, ACCOUNT_STATUS, LISTING_APPROVED (+5 more)
+Nodes (14): CategoryInitializer, CategoryResponse, UserNotificationResponse, Category, UserNotification, UserNotificationType, ACCOUNT_STATUS, LISTING_APPROVED (+6 more)
 
 ### Community 1 - "PendingRegistration"
-Cohesion: 0.12
-Nodes (6): MessageResponse, RegisterRequest, VerifyRegistrationRequest, PendingRegistration, PendingRegistrationRepository, AuthServiceTest
-
-### Community 2 - "ChatServiceTest.java"
-Cohesion: 0.14
-Nodes (6): CategoryInitializerTest, AdminAccountInitializerTest, AdminReportServiceTest, CategoryServiceTest, ListingAdminSearchTest, ListingModerationEmailListenerTest
+Cohesion: 0.16
+Nodes (4): MessageResponse, RegisterRequest, PendingRegistration, AuthService
 
 ### Community 4 - "InboxPage"
 Cohesion: 0.07
@@ -166,8 +155,8 @@ Cohesion: 0.12
 Nodes (11): UserReport, UserReportReason, HARASSMENT, OTHER, PROHIBITED_ITEM, SCAM, SPAM, UserReportSourceType (+3 more)
 
 ### Community 8 - "org.junit.jupiter.api.Test"
-Cohesion: 0.12
-Nodes (3): AuthHttpContractTest, JwtHttpAuthenticationTest, CallIceServerServiceTest
+Cohesion: 0.07
+Nodes (3): VerifyRegistrationRequest, AuthHttpContractTest, UserProfileServiceTest
 
 ### Community 9 - "package.json"
 Cohesion: 0.08
@@ -178,8 +167,12 @@ Cohesion: 0.07
 Nodes (33): ListingDetailPreview(), ListingDetailPreviewProps, PreviewPhoto, ReportModal(), addEvidence(), SellDropdown(), handleTriggerKeyDown(), openAt() (+25 more)
 
 ### Community 13 - "Listing"
-Cohesion: 0.10
-Nodes (6): CreateListingRequest, Listing, ListingCondition, NEW, USED, ListingPhoneApiTest
+Cohesion: 0.09
+Nodes (7): Favorite, Listing, ListingCondition, NEW, USED, FavoriteRepository, FavoriteService
+
+### Community 14 - "ReportController.java"
+Cohesion: 0.29
+Nodes (3): ReportController, CreateReportRequest, UserReportSubmittedResponse
 
 ### Community 15 - "Listing"
 Cohesion: 0.08
@@ -190,19 +183,27 @@ Cohesion: 0.50
 Nodes (4): AdminReportAction, DISMISS, LOCK_USER, REMOVE_LISTING
 
 ### Community 19 - "ListingDraftService"
-Cohesion: 0.13
+Cohesion: 0.15
 Nodes (6): ListingDraftRequest, DraftPhoto, ListingDraft, ListingDraftRepository, ListingDraftService, ListingDraftServiceTest
 
 ### Community 20 - "ListingController"
-Cohesion: 0.20
-Nodes (3): ListingController, ListingResponse, RequiredParameterFixtureController
+Cohesion: 0.18
+Nodes (4): ListingController, CreateListingRequest, ListingResponse, StatusRequest
+
+### Community 21 - "SecurityConfig.java"
+Cohesion: 0.07
+Nodes (4): ChatWebSocketConfig, DemoApplication, SecurityConfig, SecurityConfigTest
 
 ### Community 22 - "MarketplaceApi.ts"
 Cohesion: 0.07
 Nodes (37): adminNavigation, AdminPage(), acceptUserReport(), applyUserReportStatus(), confirmViolation(), finishInvestigation(), rejectUserReport(), AdminPageProps (+29 more)
 
-### Community 26 - ".process"
+### Community 23 - "ChatMessage"
 Cohesion: 0.15
+Nodes (8): ChatMessage, ChatMessageType, CALL, IMAGE, LOCATION, MISSED_CALL, TEXT, VIDEO
+
+### Community 26 - ".process"
+Cohesion: 0.17
 Nodes (7): AdminReportResponse, ListingReportSubmittedResponse, ListingReport, ListingReportStatus, DISMISSED, OPEN, RESOLVED
 
 ### Community 27 - "compilerOptions"
@@ -210,16 +211,12 @@ Cohesion: 0.10
 Nodes (19): compilerOptions, allowArbitraryExtensions, allowImportingTsExtensions, erasableSyntaxOnly, jsx, lib, module, moduleDetection (+11 more)
 
 ### Community 28 - "ListingService"
-Cohesion: 0.07
-Nodes (11): ListingStatus, ACTIVE, DELETED, EXPIRED, HIDDEN, PENDING, REJECTED, SOLD (+3 more)
-
-### Community 31 - "org.springframework.transaction.annotation.Transactional"
-Cohesion: 0.14
-Nodes (3): ChatMessageResponse, ChatConversationRepository, ChatService
+Cohesion: 0.11
+Nodes (10): ListingStatus, ACTIVE, DELETED, EXPIRED, HIDDEN, PENDING, REJECTED, SOLD (+2 more)
 
 ### Community 32 - "org.junit.jupiter.api.BeforeEach"
-Cohesion: 0.21
-Nodes (3): FavoriteServiceTest, UserNotificationServiceTest, UserProfileServiceTest
+Cohesion: 0.11
+Nodes (8): CategoryInitializerTest, AdminAccountInitializerTest, AuthServiceAdditionalTest, CategoryServiceTest, FavoriteServiceTest, ListingAdminSearchTest, ListingModerationEmailListenerTest, UserNotificationServiceTest
 
 ### Community 33 - "compilerOptions"
 Cohesion: 0.12
@@ -230,16 +227,16 @@ Cohesion: 0.03
 Nodes (72): ANSWERED, APP_SKIP, args, BUILD_DIRS, check25(), check62(), check76(), CHECKS (+64 more)
 
 ### Community 35 - "SecurityRouteMatrixTest"
-Cohesion: 0.09
-Nodes (15): SecurityRouteMatrixTest, Access, ADMIN, AUTHENTICATED, PUBLIC, Actor, ADMIN, ANONYMOUS (+7 more)
+Cohesion: 0.07
+Nodes (15): JwtAuthenticationFilterTest, Access, ADMIN, AUTHENTICATED, PUBLIC, Actor, ADMIN, ANONYMOUS (+7 more)
 
 ### Community 36 - "refcheck.mjs"
 Cohesion: 0.04
 Nodes (47): args, AS_JSON, BY_BASE, CANON, catalogFaces, clean, exemplarDir, expectations (+39 more)
 
 ### Community 38 - "ChatController"
-Cohesion: 0.32
-Nodes (3): ChatController, ChatConversationResponse, ChatReviewStatusResponse
+Cohesion: 0.21
+Nodes (4): ChatController, ChatConversationResponse, ChatReviewResponse, ChatReviewStatusResponse
 
 ### Community 40 - "CloudinaryUpload.ts"
 Cohesion: 0.27
@@ -282,12 +279,8 @@ Cohesion: 0.10
 Nodes (15): argv, chrome, CHROMES, HERE, isUrl, made, out, roots (+7 more)
 
 ### Community 53 - "UserReportStatus"
-Cohesion: 0.14
+Cohesion: 0.12
 Nodes (9): AdminUserReportResponse, UserReportStatus, CLEARED, INVESTIGATING, PENDING, REJECTED, RESOLVED, REVIEWED (+1 more)
-
-### Community 54 - ".getEmail"
-Cohesion: 0.09
-Nodes (4): UserProfileResponse, UserProfileIdorHttpTest, JwtTestTokens, TestDataFactory
 
 ### Community 55 - "install.mjs"
 Cohesion: 0.13
@@ -296,6 +289,10 @@ Nodes (14): args, copyDir(), DRY, explicit, FLAGS, has(), HERE, HOME (+6 more)
 ### Community 56 - "MyListingsPage.tsx"
 Cohesion: 0.06
 Nodes (22): dependencies, lucide-react@^1.48.0, react@^19.2.8, react-dom@^19.2.8, @react-oauth/google@^0.13.5, AppDialogContext, AppDialogContextValue, useAppDialog() (+14 more)
+
+### Community 57 - ".loginWithGoogle"
+Cohesion: 0.18
+Nodes (4): AuthResponse, LoginRequest, GoogleIdentity, AuthServiceTest
 
 ### Community 59 - "clsLits"
 Cohesion: 0.24
@@ -309,25 +306,13 @@ Nodes (16): buildContext(), buildTokens(), check26(), check27(), check34(), chec
 Cohesion: 0.13
 Nodes (11): chrome, CHROMES, cssPath, HERE, out, page, roots, [slug, pageArg, yArg] (+3 more)
 
-### Community 62 - "ChatReview"
-Cohesion: 0.17
-Nodes (3): ChatReviewResponse, ChatReview, ChatReviewRepository
-
 ### Community 63 - "imagegen.mjs"
 Cohesion: 0.15
 Nodes (7): args, hash, n, prompt, stem, steps, [w, h]
 
-### Community 64 - "UserAccountRepository"
-Cohesion: 0.20
-Nodes (3): UserAccountRepository, AdminAccountInitializer, AuthService
-
 ### Community 65 - "checkTailwind"
 Cohesion: 0.23
 Nodes (12): checkComponentText(), checkTailwind(), closeIndex(), compInner(), directChildren(), tw54(), tw67(), twDataText() (+4 more)
-
-### Community 66 - "ListingReportRepository"
-Cohesion: 0.13
-Nodes (5): ReportController, CreateReportRequest, ListingReportRepository, ListingReportService, ListingReportServiceTest
 
 ### Community 67 - "AdminPage.tsx"
 Cohesion: 0.08
@@ -337,65 +322,73 @@ Nodes (18): HeroProps, ChoHoiWordmark(), ChoHoiWordmarkProps, GoogleAuthButton()
 Cohesion: 0.22
 Nodes (6): args, HERE, hookEntry, ourHook(), settings, withoutOurs()
 
-### Community 69 - "ChatService.java"
-Cohesion: 0.14
-Nodes (9): ChatMessageType, CALL, IMAGE, LOCATION, MISSED_CALL, TEXT, VIDEO, ChatSale (+1 more)
-
 ### Community 70 - "interface"
 Cohesion: 0.25
 Nodes (7): dependencies, interface, default_prompts, display_name, short_description, policy, allow_implicit_invocation
 
 ### Community 71 - "UserProfileServiceTest"
-Cohesion: 0.20
-Nodes (3): UserFollow, UserFollowRepository, UserProfileService
+Cohesion: 0.19
+Nodes (6): UserProfileController, UpdateAvatarRequest, UserProfileResponse, UserFollow, UserFollowRepository, UserProfileService
 
 ### Community 72 - "tailwind-fail/Hero.tsx"
 Cohesion: 0.33
 Nodes (3): badge, Hero(), HeroProps
 
-### Community 73 - "org.springframework.web.bind.annotation.RestController"
-Cohesion: 0.19
-Nodes (7): AuthController, CategoryController, HealthController, HealthResponse, EmailRequest, GoogleLoginRequest, UserReportSubmittedResponse
+### Community 73 - "AdminController.java"
+Cohesion: 0.18
+Nodes (8): AuthController, CategoryController, HealthController, HealthResponse, NotificationController, EmailRequest, NotificationFeedResponse, RequiredParameterFixtureController
 
-### Community 77 - "org.springframework.stereotype.Service"
-Cohesion: 0.15
-Nodes (3): JwtAuthenticationFilter, JwtService, MarketplaceUserDetailsService
-
-### Community 80 - "Favorite"
-Cohesion: 0.15
-Nodes (4): FavoriteController, Favorite, FavoriteRepository, FavoriteService
+### Community 79 - "org.springframework.http.ResponseEntity"
+Cohesion: 0.27
+Nodes (3): ApiExceptionHandler, ApiError, FavoriteController
 
 ### Community 83 - "AbstractSecuredMvcTest"
-Cohesion: 0.08
-Nodes (6): ApiExceptionHandlerCoverageHttpTest, ListingPhoneVerticalSliceTest, OwnershipVerticalSliceTest, AuthServiceAdditionalTest, AbstractSecuredMvcTest, ApiExceptionHandlerTestApplication
+Cohesion: 0.09
+Nodes (4): ListingPhoneVerticalSliceTest, OwnershipVerticalSliceTest, AbstractSecuredMvcTest, ApiExceptionHandlerTestApplication
+
+### Community 85 - "ContactDataExposureHttpTest.java"
+Cohesion: 0.07
+Nodes (4): ListingPhoneSecurityTest, UserProfileIdorHttpTest, SecuredMvcInfrastructureTest, SecurityRouteMatrixTest
+
+### Community 86 - "ChatConversation"
+Cohesion: 0.13
+Nodes (3): ChatConversation, ChatSale, ChatSaleRepository
 
 ### Community 88 - "UserAccount"
 Cohesion: 0.08
 Nodes (11): UpdateUserStatusRequest, AdminUserResponse, UserSummary, AccountStatus, ACTIVE, LOCKED, UserAccount, UserRole (+3 more)
 
+### Community 93 - "org.junit.jupiter.api.Test"
+Cohesion: 0.09
+Nodes (3): ApiExceptionHandlerCoverageHttpTest, ContactDataExposureHttpTest, JwtHttpAuthenticationTest
+
 ### Community 95 - "AdminController"
-Cohesion: 0.16
+Cohesion: 0.14
 Nodes (4): AdminController, CreateCategoryRequest, ProcessReportRequest, UpdateUserReportStatusRequest
 
+### Community 99 - "UserAccountRepository"
+Cohesion: 0.16
+Nodes (7): ChatConversationRepository, UserAccountRepository, MarketplaceUserDetailsService, CurrentUserService, ListingReportService, UserNotificationService, ListingReportServiceTest
+
 ## Knowledge Gaps
-- **52 isolated node(s):** `PUBLIC`, `AUTHENTICATED`, `ADMIN`, `ANONYMOUS`, `MEMBER` (+47 more)
+- **52 isolated node(s):** `ACCOUNT_STATUS`, `LISTING_APPROVED`, `LISTING_REJECTED`, `NEW_MESSAGE`, `REPORT_STATUS` (+47 more)
   These have ≤1 connection - possible missing edges. (Counts symbols only; 536 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **42 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `SellPage()` connect `SellPage.tsx` to `theme.mjs`, `App.tsx`, `App`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
-- **Are the 18 inferred relationships involving `App()` (e.g. with `restoreNavigation()` and `.withStatus()`) actually correct?**
-  _`App()` has 18 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `PUBLIC`, `AUTHENTICATED`, `ADMIN` to the rest of the system?**
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
+- **What connects `ACCOUNT_STATUS`, `LISTING_APPROVED`, `LISTING_REJECTED` to the rest of the system?**
   _52 weakly-connected nodes found - possible missing edges._
 - **Should `instant` be split into smaller, more focused modules?**
   _Cohesion score 0.05813234384662956 - nodes in this community are weakly interconnected._
 - **Why does `handleSaveDraft()` connect `theme.mjs` to `SellPage.tsx`?**
-  _High betweenness centrality (0.075) - this node is a cross-community bridge._
-- **Should `PendingRegistration` be split into smaller, more focused modules?**
-  _Cohesion score 0.11829268292682926 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.074) - this node is a cross-community bridge._
 - **Should `ChatServiceTest.java` be split into smaller, more focused modules?**
-  _Cohesion score 0.13690476190476192 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.12429378531073447 - nodes in this community are weakly interconnected._
+- **Should `MarketplaceApi` be split into smaller, more focused modules?**
+  _Cohesion score 0.058823529411764705 - nodes in this community are weakly interconnected._
+- **Should `InboxPage` be split into smaller, more focused modules?**
+  _Cohesion score 0.06662770309760374 - nodes in this community are weakly interconnected._

@@ -1,5 +1,17 @@
 # Bug và quan sát nghiệp vụ
 
+### BUG-015: Lỗi 500 khi mở hoặc liệt kê hội thoại do thiếu cột hội thoại theo cặp người dùng
+- Mức độ: High
+- Endpoint/Chức năng: `GET /api/chat/conversations`, `POST /api/chat/listings/{listingId}`, WebSocket presence chat.
+- Bước tái hiện:
+  1. Nhấn “Nhắn tin với người bán” trên tin đăng đang hoạt động.
+  2. Backend truy vấn entity `ChatConversation`, yêu cầu các cột `user_1_id` và `user_2_id`.
+- Kết quả thực tế: PostgreSQL báo `42703: column cc1_0.user_1_id does not exist`, Spring trả HTTP 500 và luồng hội thoại không mở được.
+- Kết quả mong đợi: Schema đã có hai cột chuẩn hóa cặp người dùng; mở/liệt kê hội thoại hoạt động bình thường.
+- Nguyên nhân: Entity và repository đã đổi sang khóa hội thoại theo cặp người dùng, nhưng database đang dùng schema cũ và Flyway mặc định bị tắt.
+- Khắc phục: Thêm migration `V26__ensure_chat_canonical_user_columns.sql` để bổ sung, đồng bộ và ràng buộc hai cột nếu thiếu.
+- Test liên quan: `ChatServiceTest` bao phủ tìm/lưu hội thoại theo cặp người dùng; cần kiểm chứng PostgreSQL bằng test tích hợp trước khi đóng bug.
+
 ### BUG-002: ApiExceptionHandler không phủ các lỗi ngoài 3 loại đã xử lý
 - Mức độ: Medium
 - Endpoint/Chức năng: Các endpoint HTTP có thể phát sinh lỗi ngoài MethodArgumentNotValidException, BadCredentialsException và ResponseStatusException.

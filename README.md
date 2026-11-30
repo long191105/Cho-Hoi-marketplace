@@ -29,6 +29,8 @@ Nhóm có thể dùng chung database PostgreSQL trên Neon khi chạy ứng dụ
 
 Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-auto=update`), nhưng không cập nhật các CHECK constraint đã tồn tại. Các thay đổi constraint cần chạy migration tương ứng trong `backend/demo/src/main/resources/db/migration`; Flyway hiện tắt mặc định (`FLYWAY_ENABLED=false`). Để bật đầy đủ luồng điều tra báo cáo vi phạm, cần áp dụng migration `V24__ensure_user_report_workflow_constraints.sql` vào database trước khi dùng các trạng thái điều tra. Vì database được chia sẻ, thay đổi schema có thể ảnh hưởng các thành viên khác; không dùng database này cho dữ liệu production.
 
+Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_chat_canonical_user_columns.sql` phải được áp dụng để tạo và đồng bộ `chat_conversations.user_1_id`, `chat_conversations.user_2_id`. Nếu chạy Flyway, đặt `FLYWAY_ENABLED=true`; nếu không, áp dụng migration thủ công bằng công cụ PostgreSQL trước khi khởi động phiên bản mới.
+
 ## Cấu hình xác minh email đăng ký
 
 Đăng ký chỉ nhận địa chỉ `@gmail.com`. Backend gửi mã OTP qua Brevo Transactional Email API (HTTPS); tài khoản chỉ được tạo sau khi mã được xác minh. Mỗi mã có hiệu lực 10 phút, tối đa 5 lần nhập sai và chờ 60 giây giữa các lần gửi lại.
