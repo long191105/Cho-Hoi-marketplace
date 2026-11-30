@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -124,6 +125,7 @@ class SecurityRouteMatrixTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-032")
     void explicitPolicyTableCoversEveryLiveRestHandlerMapping() {
         Set<String> expected = ROUTES.stream().map(Route::key).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         Set<String> actual = new LinkedHashSet<>();
@@ -142,6 +144,8 @@ class SecurityRouteMatrixTest extends AbstractSecuredMvcTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("routeActorCases")
+    @Tag("TC-AUTH-030")
+    @Tag("TC-AUTH-031")
     void enforcesRoutePolicyWithRealSecurityFilters(Case testCase) throws Exception {
         Route route = testCase.route();
         Actor actor = testCase.actor();

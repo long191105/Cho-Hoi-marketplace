@@ -20,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -51,6 +52,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-003")
     void uppercaseGmailDomainIsNormalizedAndOtpIsSentToLowercaseAddress() throws Exception {
         when(userAccountRepository.existsByEmailIgnoreCase("person@gmail.com")).thenReturn(false);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.empty());
@@ -78,6 +80,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
             "{\"email\":\"person@gmail.com\",\"fullName\":\"Person\",\"password\":\"short\"}",
             "{\"email\":\"person@gmail.com\",\"fullName\":\"Person\",\"password\":\"password123\",\"phone\":\"123\"}"
     })
+    @Tag("TC-AUTH-006")
     void shouldReturnApiValidationErrorForInvalidRegistrationBody(String body) throws Exception {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -87,8 +90,25 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
         verify(brevoEmailService, never()).sendVerificationCode(anyString(), anyString());
     }
 
+    @Test
+    @Tag("TC-AUTH-006")
+    void invalidRegistrationResponseDoesNotExposeCredentialsOrOtp() throws Exception {
+        String body = mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Person\",\"email\":\"person@gmail.com\",\"password\":\"super-secret-password\",\"phone\":\"123\"}"))
+                .andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(body.contains("super-secret-password"));
+        assertFalse(body.contains("hashed:"));
+        assertFalse(body.matches("(?s).*\\b[0-9]{6}\\b.*"));
+        verify(pendingRegistrationRepository, never()).save(any(PendingRegistration.class));
+        verify(brevoEmailService, never()).sendVerificationCode(anyString(), anyString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"person@example.com", "a@gmail.com.evil.com", "person@sub.gmail.com", " person@gmail.com "})
+    @Tag("TC-AUTH-002")
+    @Tag("TC-AUTH-004")
     void shouldReturnBadRequestForNonGmailRegistrationAndNotSendOtp(String email) throws Exception {
         mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"Person\",\"email\":\"" + email + "\",\"password\":\"password123\"}"))
@@ -100,6 +120,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-001")
     void shouldRegisterAndEmailOtpToNormalizedAddressWithoutExposingCredentials() throws Exception {
         when(userAccountRepository.existsByEmailIgnoreCase("person@gmail.com")).thenReturn(false);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.empty());
@@ -123,6 +144,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"12345", "1234567", "12a456"})
+    @Tag("TC-AUTH-013")
     void shouldRejectOtpThatIsNotExactlySixDigits(String otp) throws Exception {
         mockMvc.perform(post("/api/auth/register/verify").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"person@gmail.com\",\"otp\":\"" + otp + "\"}"))
@@ -132,6 +154,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-014")
     void sixDigitOtpWithLeadingZeroPassesHttpValidation() throws Exception {
         PendingRegistration registration = pending(Instant.now(), 0);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.of(registration));
@@ -145,6 +168,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-011")
     void fifthWrongOtpLocksFurtherHttpVerificationUntilResend() throws Exception {
         PendingRegistration registration = pending(Instant.now().minusSeconds(61), 0);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.of(registration));
@@ -166,6 +190,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-007")
     void resendBeforeSixtySecondsReturns429AndDoesNotSendEmail() throws Exception {
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com"))
                 .thenReturn(Optional.of(pending(Instant.now(), 2)));
@@ -179,6 +204,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-008")
     void resendAfterSixtySecondsSendsNewOtpAndResetsFailedCounter() throws Exception {
         PendingRegistration registration = pending(Instant.now().minusSeconds(61), 4);
         when(pendingRegistrationRepository.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.of(registration));
@@ -195,6 +221,8 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-016")
+    @Tag("TC-AUTH-017")
     void badPasswordAndUnknownEmailHaveSameLoginErrorAndDoNotExposeHash() throws Exception {
         UserAccount known = new UserAccount("Person", "known@gmail.com", "stored-hash", null, UserRole.MEMBER);
         when(userAccountRepository.findByEmailIgnoreCase("known@gmail.com")).thenReturn(Optional.of(known));
@@ -214,6 +242,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-015")
     void correctPasswordReturnsBearerAndSummaryWithoutPasswordHash() throws Exception {
         UserAccount member = TestDataFactory.member();
         when(userAccountRepository.findByEmailIgnoreCase(member.getEmail())).thenReturn(Optional.of(member));
@@ -230,6 +259,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-018")
     void lockedPasswordAccountReturns401AsImplemented() throws Exception {
         UserAccount locked = TestDataFactory.lockedMember();
         when(userAccountRepository.findByEmailIgnoreCase(locked.getEmail())).thenReturn(Optional.of(locked));
@@ -241,6 +271,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-020")
     void invalidGoogleCredentialIsUnauthorized() throws Exception {
         when(googleIdentityTokenVerifier.verify("invalid-token"))
                 .thenThrow(new BadCredentialsException("Google credential is invalid."));
@@ -252,6 +283,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-021")
     void googleLoginAcceptsVerifiedNonGmailIdentityAsImplemented() throws Exception {
         when(googleIdentityTokenVerifier.verify("valid-google-token"))
                 .thenReturn(new GoogleIdentity("google-sub", "person@example.com", "Person", null));
@@ -266,6 +298,31 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
                 .andExpect(jsonPath("$.user.email").value("person@example.com"))
                 .andReturn().getResponse().getContentAsString();
         assertFalse(body.contains("password"));
+    }
+
+    @Test
+    @Tag("TC-AUTH-019")
+    void googleLoginCreatesVerifiedMemberAndReturnsJwt() throws Exception {
+        when(googleIdentityTokenVerifier.verify("valid-google-token"))
+                .thenReturn(new GoogleIdentity("new-google-sub", "newperson@gmail.com", "New Person", null));
+        when(userAccountRepository.findByGoogleId("new-google-sub")).thenReturn(Optional.empty());
+        when(userAccountRepository.findByEmailIgnoreCase("newperson@gmail.com")).thenReturn(Optional.empty());
+        when(pendingRegistrationRepository.findByEmailIgnoreCase("newperson@gmail.com")).thenReturn(Optional.empty());
+
+        String body = mockMvc.perform(post("/api/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"valid-google-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.user.email").value("newperson@gmail.com"))
+                .andExpect(jsonPath("$.user.role").value("MEMBER"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertFalse(body.contains("password"));
+        var savedAccount = org.mockito.ArgumentCaptor.forClass(UserAccount.class);
+        verify(userAccountRepository).save(savedAccount.capture());
+        assertEquals("new-google-sub", savedAccount.getValue().getGoogleId());
+        assertTrue(savedAccount.getValue().isEmailVerified());
     }
 
     @Test
@@ -288,6 +345,7 @@ class AuthHttpContractTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-023")
     void currentUserRequiresTokenAndReturnsOnlyTheAuthenticatedAccountSummary() throws Exception {
         UserAccount member = TestDataFactory.member();
         when(userDetailsService.loadUserByUsername(member.getEmail())).thenReturn(member);

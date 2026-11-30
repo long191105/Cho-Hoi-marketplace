@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -48,6 +49,7 @@ class AuthServiceAdditionalTest {
     }
 
     @Test
+    @Tag("TC-AUTH-011")
     void fifthWrongOtpLocksFurtherAttemptsAndCorrectOtpUntilResend() {
         PendingRegistration registration = pendingRegistration(Instant.now(), 0);
         when(pending.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.of(registration));
@@ -67,6 +69,7 @@ class AuthServiceAdditionalTest {
     }
 
     @Test
+    @Tag("TC-AUTH-007")
     void resendBeforeSixtySecondsIsRejectedWithoutSendingEmail() {
         PendingRegistration registration = pendingRegistration(Instant.now(), 4);
         when(pending.findByEmailIgnoreCase("person@gmail.com")).thenReturn(Optional.of(registration));
@@ -80,6 +83,7 @@ class AuthServiceAdditionalTest {
     }
 
     @Test
+    @Tag("TC-AUTH-018")
     void passwordLoginUsesSameFailureForUnknownWrongPasswordAndLockedAccounts() {
         UserAccount wrongPassword = new UserAccount("Person", "person@gmail.com", "hash", null, UserRole.MEMBER);
         UserAccount lockedAccount = new UserAccount("Person", "locked@gmail.com", "hash", null, UserRole.MEMBER);
@@ -125,6 +129,7 @@ class AuthServiceAdditionalTest {
     }
 
     @Test
+    @Tag("TC-AUTH-021")
     void googleIdentityWithNonGmailAddressCreatesMemberAsCurrentImplementation() {
         when(google.verify("valid-google-token"))
                 .thenReturn(new GoogleIdentity("sub-1", "person@example.com", "Person", null));

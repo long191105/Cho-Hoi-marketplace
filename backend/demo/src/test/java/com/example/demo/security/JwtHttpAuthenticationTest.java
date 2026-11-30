@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,7 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
 
     @ParameterizedTest(name = "invalid bearer variant {0}")
     @MethodSource("invalidBearerHeaders")
+    @Tag("TC-AUTH-024")
     void invalidOrMissingBearerIsAnonymousOnProtectedRoute(String authorization) throws Exception {
         var request = get("/api/listings/mine").servletPath("/api/listings/mine");
         if (authorization != null) request.header("Authorization", authorization);
@@ -58,12 +60,15 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-024")
     void missingAuthorizationHeaderIsAnonymous() throws Exception {
         mockMvc.perform(get("/api/listings/mine").servletPath("/api/listings/mine"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
+    @Tag("TC-AUTH-025")
+    @Tag("TC-AUTH-026")
     void badSignatureAndExpiredTokenAreAnonymousOnProtectedRoute() throws Exception {
         mockMvc.perform(get("/api/listings/mine").servletPath("/api/listings/mine")
                         .header("Authorization", "Bearer " + tokens.badSignature(member)))
@@ -74,6 +79,7 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-027")
     void tokenForAnEmailMissingFromDatabaseIsAnonymous() throws Exception {
         String missingEmail = "deleted@example.invalid";
         when(userDetailsService.loadUserByUsername(missingEmail))
@@ -85,6 +91,7 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-024")
     void invalidBearerDoesNotBreakPublicCategories() throws Exception {
         mockMvc.perform(get("/api/categories").servletPath("/api/categories")
                         .header("Authorization", "Bearer definitely-not-a-jwt"))
@@ -101,6 +108,7 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-028")
     void roleClaimDoesNotGrantAdminWhenCurrentDatabaseUserIsMember() throws Exception {
         mockMvc.perform(get("/api/admin/listings").servletPath("/api/admin/listings")
                         .header("Authorization", "Bearer " + tokens.withRole(member.getEmail(), "ADMIN")))
@@ -108,6 +116,7 @@ class JwtHttpAuthenticationTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-AUTH-029")
     void currentDatabaseAdminCanEnterAdminRouteWithMemberRoleClaim() throws Exception {
         mockMvc.perform(get("/api/admin/listings").servletPath("/api/admin/listings")
                         .header("Authorization", "Bearer " + tokens.withRole(admin.getEmail(), "MEMBER")))

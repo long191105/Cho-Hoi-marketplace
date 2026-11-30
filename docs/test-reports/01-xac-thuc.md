@@ -67,3 +67,30 @@ Phạm vi: 49 REST route, JWT/security filter qua MockMvc, Auth HTTP, AdminAccou
 - Google verifier không gọi Google thật; test HTTP dùng verifier mock và service test xác nhận account behavior.
 - Không kiểm tra lưu trữ/database thật; scope nhóm này là filter chain HTTP và service mock.
 - Kỳ vọng JSON malformed được đánh dấu `@Disabled` và ghi ở `BUGS.md`; hai hành vi trước đây bị phân loại nhầm thành bug nay có test đang chạy và được ghi vào mục quan sát.
+
+
+## Bổ sung: xử lý workbook cho nhóm Xác thực
+
+Ngày xử lý: 30/11/2026
+
+### Đối chiếu và kết quả
+
+- Đã xử lý 32 case có cột L = “Đồng ý”: 30 đã có test phù hợp; viết mới 2 test trong lớp `AuthHttpContractTest` cho TC-AUTH-006 và TC-AUTH-019.
+- Gắn `@Tag("TC-AUTH-xxx")` cho các test hiện có tương ứng; không sửa nội dung thân test cũ.
+- Kết quả workbook: 32 Pass, 0 Fail, 0 Skipped, 0 case không thể thực hiện. Kết quả thực tế và tên test được ghi ở cột P và N.
+- TC-AUTH-018 và TC-AUTH-021 là các kỳ vọng chính sách đã được duyệt; kiểm tra khớp code hiện tại. TC-AUTH-003, TC-AUTH-028 và TC-AUTH-029 tham chiếu các quan sát OBS-002/OBS-001 đã có trong `BUGS.md`; không phát sinh mã BUG/OBS mới.
+
+### Thực thi
+
+- Các lớp test được gắn tag hoặc bổ sung test chạy ba lần liên tiếp, đều 0 fail. Mỗi lượt: `AuthServiceTest` 14, `AuthServiceAdditionalTest` 6, `AuthHttpContractTest` 28 (1 skip có sẵn), `JwtHttpAuthenticationTest` 11, `JwtAuthenticationFilterTest` 2, `SecurityRouteMatrixTest` 197.
+- Chạy toàn bộ suite đúng một lần: 614 lượt, 0 fail, 0 error, 4 skip.
+- `JAVA_HOME` được đặt tạm cho tiến trình chạy test tới JDK 21. Các test HTTP dùng profile test, MockMvc và mock dịch vụ ngoài; không gọi mạng thật.
+
+### Chưa bao phủ
+
+- Nhóm này không có case cần PostgreSQL thật hoặc frontend.
+- Đăng nhập Google được kiểm tra với verifier giả lập; không kiểm tra kết nối Google thật. Không kiểm tra lưu trữ DB thật trong phạm vi lớp test HTTP/service hiện có.
+
+### Lỗi phát hiện
+
+Không có lỗi mới so với kỳ vọng đã duyệt; không thay đổi code production hoặc `BUGS.md`.
