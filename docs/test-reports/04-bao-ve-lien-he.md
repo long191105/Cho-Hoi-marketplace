@@ -81,6 +81,23 @@ Thêm test cho các endpoint chưa có assertion tương tự. Dữ liệu mẫu
 | `GET /api/admin/listings` | JSON không có số điện thoại hoặc email mẫu. |
 | `GET /api/admin/users` | JSON có email `contact-leak-check@example.test`, không có số điện thoại hoặc password hash. Đây là dữ liệu của màn hình quản trị có yêu cầu vai trò `ADMIN`. Ghi `OBS`, không coi là bug theo phạm vi yêu cầu. |
 
+### Kiểm chứng đột biến
+
+Tạo nhánh tạm `tmp/mutation-check` từ commit Phần 1 `940480e`. Mỗi lượt chỉ đưa một thay đổi production tạm vào, chạy đúng lớp liên quan, rồi dùng `git checkout -- .` trước lượt kế tiếp. Không commit trên nhánh tạm; sau lượt cuối quay lại `long` và xóa nhánh. Tất cả thay đổi production tạm đã được hoàn nguyên; ở lần đầu chạy mutation e không test nào đỏ, nên thêm test riêng trên nhánh chính và chạy lại đúng mutation đó để xác nhận.
+
+| Mục | Lớp test chạy | Kết quả mutation |
+|---|---|---|
+| a. Bỏ lọc `ACTIVE` trong `ListingService#getSellerPhone` | `ListingPhoneVerticalSliceTest` (11 test) | Bị bắt: 7 fail. `nonActiveListingReturnsActualNotFoundMessageWithoutPhone(ListingStatus)` fail cho cả 6 trạng thái; `missingListingReturnsSameNotFoundCodeAndMessageAsNonActiveListing` cũng fail do nhận 200 thay vì 404. |
+| b. Cho anonymous gọi `GET /api/listings/{id}/phone` trong `SecurityConfig` | `ListingPhoneSecurityTest` (4 test) | Bị bắt: `anonymousCannotRetrieveSellerPhone` fail, thực tế 200 thay vì 401. |
+| c. Thêm component `phone` vào `ListingResponse` và ánh xạ số điện thoại của tin | `ContactDataExposureHttpTest` (13 test) | Bị bắt: 6 fail, gồm allowlist và JSON của tìm kiếm, yêu thích, tin của tôi, quản trị tin và tạo tin. Thông báo allowlist ghi `ListingResponse.phone`. |
+| d. Thêm `email` vào `UserProfileResponse` và ánh xạ email | `ContactDataExposureHttpTest` (13 test) | Bị bắt bởi `everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`, trường `UserProfileResponse.email`. Test JSON hồ sơ không đỏ vì test đang giả lập service và tạo response qua constructor cũ không có email; kết quả reflection vẫn bắt được mutation. |
+| e. Cho tài khoản khóa qua `/phone` trong allowlist `JwtAuthenticationFilter` | Lần đầu: `ListingPhoneSecurityTest` (4 test); kiểm tra lại sau bổ sung: `JwtAuthenticationFilterTest` (2 test) | Lần đầu **không test nào đỏ**. Bổ sung `lockedUserCannotUsePhoneEndpoint`; áp dụng lại cùng mutation thì test mới fail (`isAllowedForLockedUser` trả `true`). Đây là lỗ hổng của test tích hợp hiện có đã được bù bằng kiểm tra trực tiếp allowlist. |
+| f. Thêm `passwordHash` vào `ListingResponse` | `ContactDataExposureHttpTest` (13 test) | Bị bắt bởi `everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`, trường `ListingResponse.passwordHash`. |
+| g. Thêm `contactPhone` vào record lồng `ListingDraftRequest.DraftPhoto` | `ContactDataExposureHttpTest` (13 test) | Record lồng tồn tại nên đã chạy, không bỏ qua. Bị bắt bởi `everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`, trường `ListingDraftRequest.DraftPhoto.contactPhone`. |
+| h. Thêm email người bán vào `ListingResponse` dùng trong favorites | `ContactDataExposureHttpTest` (13 test) | Bị bắt: 6 fail, gồm allowlist và JSON của tìm kiếm, yêu thích, tin của tôi, quản trị tin và tạo tin. JSON favorites chứa email mẫu; assertion `favoritesJsonDoesNotContainSellerPhoneEmailOrPasswordHash` fail. |
+
+Không bỏ qua mục mutation nào. Mutation e đã được chạy lại sau khi bổ sung test và test trực tiếp đã đỏ đúng như kỳ vọng.
+
 ## Kết quả đọc code
 
 ### Log
@@ -113,16 +130,24 @@ Không phát hiện log trực tiếp OTP, mật khẩu, password hash hoặc to
 
 ## Kết quả chạy
 
+### Lượt 4A-2 trước mở rộng
+
 - `ListingPhoneVerticalSliceTest`: 11 lượt test mỗi lần; chạy 3 lần liên tiếp, mỗi lần 0 fail, 0 error, 0 skip.
 - Trước mở rộng 4B, `ContactDataExposureHttpTest`: 12 lượt test mỗi lần; chạy 3 lần liên tiếp, mỗi lần 0 fail, 0 error, 0 skip.
-- Nhóm 4B, `ContactDataExposureHttpTest`: 13 lượt test mỗi lần; chạy 3 lần liên tiếp bằng Maven offline/JDK 21, mỗi lần 0 fail, 0 error, 0 skip. Đặt `DEBUG=false` riêng cho tiến trình test để tránh log framework thừa; không đổi cấu hình dự án.
-- Toàn bộ backend suite: chạy đúng 1 lần bằng Maven offline với JDK 21 — 583 test, 0 fail, 0 error, 3 skipped.
+- Suite của lượt 4A-2 chạy một lần: 583 test, 0 fail, 0 error, 3 skipped.
 - Sau lượt suite duy nhất, chỉ đổi ID trong test fixture từ giá trị cố định sang ID sinh bằng `TestDataFactory.assignIdIfMissing`; không chạy suite lần hai theo quy tắc. Hai lớp test mới đã chạy lại đủ 3 lượt mỗi lớp với fixture hiện tại.
-- Không sửa mã production, không thêm dependency và không gọi dịch vụ mạng thật. Lượt chẩn đoán ban đầu của test allowlist thất bại vì thiếu lý do cho `AuthResponse.tokenType`; đã sửa allowlist, sau đó lớp mới đạt đủ ba lượt liên tiếp.
+
+### Nhóm 4B trên code cuối
+
+- `ContactDataExposureHttpTest`: 13 test mỗi lượt; chạy 3 lượt liên tiếp, mỗi lượt 0 fail, 0 error, 0 skip.
+- `JwtAuthenticationFilterTest`: 2 test mỗi lượt; chạy 3 lượt liên tiếp, mỗi lượt 0 fail, 0 error, 0 skip.
+- Toàn bộ backend suite chạy đúng 1 lần bằng Maven offline/JDK 21: **585 test, 0 fail, 0 error, 3 skipped**.
+- Các lượt test chạy với `DEBUG=false` đặt riêng cho tiến trình để tránh log framework thừa; không đổi cấu hình dự án. Dịch vụ ngoài không được gọi.
+- Mutation chỉ sửa production tạm thời trên `tmp/mutation-check`; sau mỗi lượt đã chạy `git checkout -- .`. Nhánh tạm bị xóa sau khi quay về `long`. Code cuối không có thay đổi production; không thêm dependency.
 
 ## Chưa bao phủ
 
 - **Bỏ qua test mới cho `GET /api/listings/{id}`:** đã có `ListingLifecycleHttpTest#publicListingJsonOmitsPhoneEmailAndPasswordHash` với các assertion tương ứng.
 - **Chưa kiểm chứng bằng DB/PostgreSQL:** `/phone` dùng repository giả lập; các endpoint JSON dùng service giả lập. Không xác nhận tuần tự hóa qua persistence thật.
 - **Chưa kiểm tra log của môi trường triển khai:** phần rà soát log chỉ đọc source và ghi nhận log DEBUG quan sát được khi chạy test; không đọc cấu hình production hoặc `.env`.
-- **Mutation check:** chưa chạy ở commit riêng mở rộng allowlist; sẽ ghi đầy đủ từng mục a–h trong mục `Kiểm chứng đột biến` của lượt hoàn tất nhóm 4B.
+- Mục mutation a–h đều đã chạy; không bỏ qua mục nào. Lần đầu e không bị bắt bởi test tích hợp hiện có, đã thêm test trực tiếp và xác nhận test mới bắt mutation.

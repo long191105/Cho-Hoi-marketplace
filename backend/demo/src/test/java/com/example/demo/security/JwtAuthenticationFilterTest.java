@@ -27,6 +27,11 @@ class JwtAuthenticationFilterTest {
         assertDenied("PATCH", "/api/notifications/invalid/read");
     }
 
+    @Test
+    void lockedUserCannotUsePhoneEndpoint() {
+        assertDenied("GET", "/api/listings/42/phone");
+    }
+
     private static void assertAllowed(String method, String path) {
         assertTrue(JwtAuthenticationFilter.isAllowedForLockedUser(request(method, path)), method + " " + path);
     }

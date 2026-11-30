@@ -75,3 +75,8 @@
 - Cấu hình đã kiểm tra: các file `application*.properties`/`application*.yml` không đặt `logging.level`; không có `logback*.xml`. Mức console mặc định Spring Boot là `INFO`, nhưng lượt test có cấu hình DEBUG hiệu lực từ runtime. Runner có biến môi trường tên `DEBUG` và cấu hình ứng dụng nạp `.env` tùy chọn; chỉ kiểm tra tên biến, không đọc giá trị hoặc mở `.env`. Vì vậy chưa xác định chính xác nguồn runtime. Chế độ debug của Spring Boot có thể bật thêm một số logger framework mà không đổi mức root ([tài liệu chính thức Spring Boot](https://docs.spring.io/spring-boot/reference/features/logging.html)).
 - Phân loại: log DEBUG thực tế chứa số điện thoại nên ghi `OBS`; lượt chạy này không thấy OTP, password, password hash hoặc token. Chỉ ghi `BUG High` nếu log thực tế được xác nhận làm lộ một trong các dữ liệu bí mật đó.
 - Test liên quan: `ListingPhoneVerticalSliceTest#activeListingReturnsPhoneThroughSecurityControllerAndRealService`; `ContactDataExposureHttpTest#createListingResponseDoesNotReturnSubmittedPhoneSellerEmailOrPasswordHash`.
+
+### OBS-012: Test tích hợp chưa phát hiện mutation allowlist cho tài khoản khóa
+- Hành vi kiểm chứng: thêm tạm route `/api/listings/{id}/phone` vào allowlist trong `JwtAuthenticationFilter`; `ListingPhoneSecurityTest` vẫn xanh, không có test nào đỏ.
+- Xử lý: bổ sung `JwtAuthenticationFilterTest#lockedUserCannotUsePhoneEndpoint` để kiểm tra trực tiếp hàm allowlist. Áp dụng lại mutation thì test mới đỏ vì route điện thoại bị cho phép. Mutation đã hoàn nguyên; đây là lỗ hổng độ nhạy của bộ test đã được khắc phục, không phải bug production đang tồn tại.
+- Test liên quan: `ListingPhoneSecurityTest#lockedUserCannotRetrieveSellerPhone`; `JwtAuthenticationFilterTest#lockedUserCannotUsePhoneEndpoint`.
