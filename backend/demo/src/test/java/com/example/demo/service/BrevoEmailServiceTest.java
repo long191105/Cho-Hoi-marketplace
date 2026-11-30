@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.hamcrest.Matchers.containsString;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -73,12 +75,15 @@ class BrevoEmailServiceTest {
         server.expect(requestTo(BREVO_URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("api-key", "brevo-api-key"))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("Tin đăng cần được cập nhật")))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("Lý do cần cập nhật")))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("Thiếu hình ảnh.")))
                 .andExpect(content().json("""
                         {
                           "sender": {"email": "verified@example.com", "name": "Chợ Hời"},
                           "to": [{"email": "person@gmail.com"}],
-                          "subject": "Cập nhật trạng thái tin đăng trên Chợ Hời",
-                          "textContent": "Xin chào Long,\\n\\nTin đăng \\"Máy ảnh\\" chưa được duyệt trên Chợ Hời.\\nLý do: Thiếu hình ảnh.\\n\\nBạn có thể đăng nhập Chợ Hời để xem chi tiết."
+                          "subject": "Cần cập nhật tin đăng của bạn | Chợ Hời",
+                          "textContent": "Chợ Hời\\n\\nXin chào Long,\\n\\nTin đăng \\"Máy ảnh\\" chưa thể được duyệt.\\n\\nLý do: Thiếu hình ảnh.\\n\\nĐăng nhập vào Chợ Hời để xem chi tiết và chỉnh sửa, gửi lại tin đăng.\\nhttps://chohoi.vercel.app/\\n\\nCảm ơn bạn đã sử dụng Chợ Hời.\\nĐội ngũ Chợ Hời"
                         }
                         """))
                 .andRespond(withSuccess("{\"messageId\":\"test-message-id\"}", MediaType.APPLICATION_JSON));
@@ -96,11 +101,13 @@ class BrevoEmailServiceTest {
     @Test
     void sendsApprovalEmailWithoutRejectionReason() {
         server.expect(requestTo(BREVO_URL))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("charset=\"UTF-8\"")))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("Tin đăng đã được duyệt")))
                 .andExpect(content().json("""
                         {
                           "to": [{"email": "person@gmail.com"}],
-                          "subject": "Cập nhật trạng thái tin đăng trên Chợ Hời",
-                          "textContent": "Xin chào Long,\\n\\nTin đăng \\"Máy ảnh\\" đã được duyệt trên Chợ Hời.\\n\\nBạn có thể đăng nhập Chợ Hời để xem chi tiết."
+                          "subject": "Tin đăng của bạn đã được duyệt | Chợ Hời",
+                          "textContent": "Chợ Hời\\n\\nXin chào Long,\\n\\nTin đăng \\"Máy ảnh\\" đã được duyệt và hiện có thể hiển thị trên Chợ Hời.\\n\\nĐăng nhập vào Chợ Hời để xem chi tiết và quản lý tin đăng của bạn.\\nhttps://chohoi.vercel.app/\\n\\nCảm ơn bạn đã sử dụng Chợ Hời.\\nĐội ngũ Chợ Hời"
                         }
                         """))
                 .andRespond(withSuccess("{\"messageId\":\"test-message-id\"}", MediaType.APPLICATION_JSON));
@@ -109,6 +116,23 @@ class BrevoEmailServiceTest {
                 "person@gmail.com",
                 "Long",
                 "Máy ảnh",
+                ListingStatus.ACTIVE,
+                null);
+
+        server.verify();
+    }
+
+    @Test
+    void escapesUserProvidedTextInModerationHtml() {
+        server.expect(requestTo(BREVO_URL))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("&lt;script&gt;Long&lt;/script&gt;")))
+                .andExpect(jsonPath("$.htmlContent").value(containsString("&lt;máy&gt; &amp; ảnh")))
+                .andRespond(withSuccess("{\"messageId\":\"test-message-id\"}", MediaType.APPLICATION_JSON));
+
+        service("brevo-api-key").sendListingModerationUpdate(
+                "person@gmail.com",
+                "<script>Long</script>",
+                "<máy> & ảnh",
                 ListingStatus.ACTIVE,
                 null);
 

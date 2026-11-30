@@ -139,6 +139,8 @@ class ListingPhoneVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-CTC-003")
+    @Tag("TC-CTC-006")
     void activeListingReturnsPhoneThroughSecurityControllerAndRealService() throws Exception {
         listing.changeStatus(ListingStatus.ACTIVE, null);
 
@@ -188,6 +190,7 @@ class ListingPhoneVerticalSliceTest {
     @EnumSource(value = ListingStatus.class, names = {
             "PENDING", "HIDDEN", "SOLD", "REJECTED", "EXPIRED", "DELETED"
     })
+    @Tag("TC-CTC-004")
     void nonActiveListingReturnsActualNotFoundMessageWithoutPhone(ListingStatus listingStatus) throws Exception {
         listing.changeStatus(listingStatus, null);
 
@@ -200,6 +203,7 @@ class ListingPhoneVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-CTC-004")
     void missingListingReturnsSameNotFoundCodeAndMessageAsNonActiveListing() throws Exception {
         listing.changeStatus(ListingStatus.PENDING, null);
         MvcResult nonActive = mockMvc.perform(get("/api/listings/{id}/phone", listingId)
@@ -227,6 +231,7 @@ class ListingPhoneVerticalSliceTest {
 
     @ParameterizedTest
     @MethodSource("invalidListingIds")
+    @Tag("TC-CTC-005")
     void invalidListingIdReturnsBadRequestInsteadOfServerError(String invalidId) throws Exception {
         mockMvc.perform(get("/api/listings/{id}/phone", invalidId)
                         .header(HttpHeaders.AUTHORIZATION, bearerToken))

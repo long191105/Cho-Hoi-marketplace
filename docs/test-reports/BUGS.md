@@ -109,3 +109,9 @@
 ### OBS-014: Chưa có nhật ký kiểm toán cho thao tác ghi của admin
 - Kết quả đọc code: không tìm thấy audit service, bảng audit, sự kiện audit hoặc lệnh ghi log chứa người thực hiện và thời điểm cho việc khóa user, duyệt/từ chối tin, xử lý báo cáo hay tạo danh mục. Một số entity có thời điểm tạo/cập nhật dữ liệu, nhưng không lưu người admin thực hiện và không tạo bản ghi lịch sử thao tác.
 - Phân loại: quan sát theo yêu cầu kiểm tra code; không sửa production và chưa gán bug nghiệp vụ.
+
+### OBS-015: DTO bản nháp trả số điện thoại ngoài allowlist trong workbook
+- Hành vi hiện tại: `GET /api/listings/draft` trả `ListingDraftRequest`, gồm trường `phone`; reflection allowlist hiện cho phép `ListingDraftRequest#phone`.
+- Khác biệt: TC-CTC-008 chỉ liệt kê `PhoneResponse.phone`, `AuthResponse.accessToken/tokenType`, `UserSummary.email` và `AdminUserResponse.email`.
+- Lý do hành vi có thể hợp lý: bản nháp chỉ dành cho người dùng đã xác thực và lưu thông tin liên hệ do chính họ nhập. Chưa có xác nhận rằng trường này phải bị loại khỏi response; không sửa production và không coi đây là lỗi bảo mật công khai.
+- Test liên quan: `ContactDataExposureHttpTest#everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason`; `ContactDataExposureHttpTest#draftResponseMayReturnTheCurrentOwnersContactPhone`.

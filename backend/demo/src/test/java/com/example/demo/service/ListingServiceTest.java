@@ -302,6 +302,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-CTC-003")
     void authenticatedMemberCanRetrieveActiveListingContactPhone() {
         when(currentUserService.requireUser()).thenReturn(seller);
         pendingListing.changeStatus(ListingStatus.ACTIVE, null);
