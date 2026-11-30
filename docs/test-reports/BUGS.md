@@ -16,6 +16,14 @@
 - Kết quả mong đợi của hợp đồng API: các lỗi trên được ánh xạ về cấu trúc ApiError gồm timestamp, status, error, message và path; các kiểm chứng DB vẫn thuộc nhóm 8.
 - Test liên quan: AuthHttpContractTest#malformedJsonUsesApiExceptionHandlerErrorFormat (@Disabled); ApiExceptionHandlerCoverageHttpTest#invalidPathIdUsesApiError; ApiExceptionHandlerCoverageHttpTest#missingRequiredRequestParameterUsesApiError (@Disabled); ApiExceptionHandlerCoverageHttpTest#unexpectedServiceExceptionUsesApiError (@Disabled).
 
+### BUG-003: Xử lý REMOVE_LISTING xóa vĩnh viễn tin bị báo cáo
+- Mức độ: Medium
+- Endpoint/Chức năng: PATCH /api/admin/reports/{id}, action REMOVE_LISTING.
+- Bước tái hiện: Tạo báo cáo OPEN cho một tin ACTIVE và xử lý báo cáo bằng REMOVE_LISTING.
+- Kết quả thực tế: ListingReportService đổi tin sang REJECTED và ghi lý do, rồi gọi ListingService#deleteRejectedListingAndRelatedData; phương thức đó xóa thông báo, hội thoại, báo cáo liên quan và bản ghi tin.
+- Kết quả mong đợi: Tin vẫn được lưu ở trạng thái REJECTED cùng lý do gỡ theo yêu cầu kiểm duyệt báo cáo.
+- Test liên quan: AdminReportServiceTest#removeListingKeepsRejectedListingAndItsReasonInsteadOfDeletingIt (@Disabled).
+
 ## Quan sát/Câu hỏi nghiệp vụ
 
 ### OBS-001: Claim `role` trong JWT không quyết định quyền truy cập
@@ -80,3 +88,12 @@
 - Hành vi kiểm chứng: thêm tạm route `/api/listings/{id}/phone` vào allowlist trong `JwtAuthenticationFilter`; `ListingPhoneSecurityTest` vẫn xanh, không có test nào đỏ.
 - Xử lý: bổ sung `JwtAuthenticationFilterTest#lockedUserCannotUsePhoneEndpoint` để kiểm tra trực tiếp hàm allowlist. Áp dụng lại mutation thì test mới đỏ vì route điện thoại bị cho phép. Mutation đã hoàn nguyên; đây là lỗ hổng độ nhạy của bộ test đã được khắc phục, không phải bug production đang tồn tại.
 - Test liên quan: `ListingPhoneSecurityTest#lockedUserCannotRetrieveSellerPhone`; `JwtAuthenticationFilterTest#lockedUserCannotUsePhoneEndpoint`.
+
+### OBS-013: Không thể khóa tài khoản ADMIN bằng API quản trị
+- Hành vi hiện tại: PATCH /api/admin/users/{id}/status trả 409 khi tài khoản đích có vai trò ADMIN, bất kể đó là admin đang đăng nhập hay một admin khác.
+- Rủi ro cần cân nhắc: nếu cần thu hồi khẩn cấp một tài khoản ADMIN bị chiếm quyền, endpoint này không thể khóa tài khoản đó. Chưa có yêu cầu sản phẩm quy định cách quản trị viên thu hồi quyền lẫn nhau nên chưa phân loại là bug.
+- Test liên quan: AdminControllerHttpTest#adminCannotLockSelfOrAnotherAdminAccount.
+
+### OBS-014: Chưa có nhật ký kiểm toán cho thao tác ghi của admin
+- Kết quả đọc code: không tìm thấy audit service, bảng audit, sự kiện audit hoặc lệnh ghi log chứa người thực hiện và thời điểm cho việc khóa user, duyệt/từ chối tin, xử lý báo cáo hay tạo danh mục. Một số entity có thời điểm tạo/cập nhật dữ liệu, nhưng không lưu người admin thực hiện và không tạo bản ghi lịch sử thao tác.
+- Phân loại: quan sát theo yêu cầu kiểm tra code; không sửa production và chưa gán bug nghiệp vụ.
