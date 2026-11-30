@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck } from 'lucide-react'
 import type { Listing } from '../domain/Listing'
 import { ListingCard } from '../components/ListingCard'
 import { ReportButton } from '../components/ReportButton'
@@ -28,8 +28,14 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
   const [shareMessage, setShareMessage] = useState('')
   const [activeImage, setActiveImage] = useState(0)
   const gallery = listing.images
+  const activeImageIndex = Math.min(activeImage, gallery.length - 1)
   const conditionSpec = listing.specs.find((spec) => spec === 'Hàng mới' || spec === 'Đã sử dụng')
   const productSpecs = listing.specs.filter((spec) => spec !== conditionSpec)
+
+  function moveImage(direction: -1 | 1) {
+    if (gallery.length < 2) return
+    setActiveImage((activeImageIndex + direction + gallery.length) % gallery.length)
+  }
 
   async function revealPhone() {
     if (phone) {
@@ -70,8 +76,40 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
       <div className="detail-layout">
         <section className="detail-main">
           <div className="detail-gallery">
-            <div className="detail-main-image"><img src={formatImageUrl(gallery[activeImage], 800)} alt={listing.title} /><span className="image-count">{activeImage + 1} / {gallery.length}</span></div>
-            {gallery.length > 1 && <div className="detail-thumbnails">{gallery.map((image, index) => <button key={`${index}-${image}`} type="button" className={index === activeImage ? 'thumbnail-active' : ''} aria-label={`Xem ảnh ${index + 1} của ${listing.title}`} aria-pressed={index === activeImage} onClick={() => setActiveImage(index)}><img src={formatImageUrl(image, 400)} alt="" /></button>)}</div>}
+            <div className="detail-main-image">
+              <img src={formatImageUrl(gallery[activeImageIndex], 800)} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
+              {gallery.length > 1 && <>
+                <button
+                  type="button"
+                  className="detail-gallery-arrow detail-gallery-arrow-previous"
+                  aria-label="Xem ảnh trước"
+                  onClick={() => moveImage(-1)}
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  className="detail-gallery-arrow detail-gallery-arrow-next"
+                  aria-label="Xem ảnh tiếp theo"
+                  onClick={() => moveImage(1)}
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>}
+              <span className="image-count">{activeImageIndex + 1} / {gallery.length}</span>
+            </div>
+            {gallery.length > 1 && <div className="detail-thumbnails" aria-label="Ảnh sản phẩm">
+              {gallery.map((image, index) => <button
+                key={`${index}-${image}`}
+                type="button"
+                className={index === activeImageIndex ? 'thumbnail-active' : ''}
+                aria-label={`Xem ảnh ${index + 1} của ${listing.title}`}
+                aria-pressed={index === activeImageIndex}
+                onClick={() => setActiveImage(index)}
+              >
+                <img src={formatImageUrl(image, 400)} alt="" />
+              </button>)}
+            </div>}
           </div>
           <div className="detail-info-card">
             <div className="detail-category-row"><span>{listing.category}</span><span>{conditionSpec ?? listing.conditionLabel}</span><span>Đăng {listing.postedAt}</span></div>
