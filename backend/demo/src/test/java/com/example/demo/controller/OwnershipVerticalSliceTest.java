@@ -53,6 +53,7 @@ import com.example.demo.support.JwtTestTokens;
 import com.example.demo.support.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -127,6 +128,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-001")
     void statusChangeRejectsOtherOwnerAndAllowsOwner() throws Exception {
         lenient().when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listingA));
         when(listingRepository.findByIdAndSellerId(LISTING_ID, userA.getId())).thenReturn(Optional.of(listingA));
@@ -151,6 +153,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-002")
     void deleteRejectsOtherOwnerAndAllowsOwner() throws Exception {
         listingA.changeStatus(ListingStatus.HIDDEN, null);
         lenient().when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listingA));
@@ -171,6 +174,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-005")
     void messagesHideNonParticipantConversationAndAllowParticipant() throws Exception {
         UserAccount buyer = user(103L, "Buyer C", "buyer-c@example.test");
         conversationA = new ChatConversation(listingA, buyer, userA);
@@ -193,6 +197,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-007")
     void buyerCannotConfirmSaleButSellerCan() throws Exception {
         UserAccount buyer = userB;
         conversationA = new ChatConversation(listingA, buyer, userA);
@@ -218,6 +223,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-010")
     void notificationReadRejectsOtherRecipientAndAllowsOwner() throws Exception {
         UserNotification notificationA = new UserNotification(
                 userA, UserNotificationType.NEW_MESSAGE, "Private title", PRIVATE_NOTIFICATION, "701");
@@ -239,6 +245,7 @@ class OwnershipVerticalSliceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-011")
     void avatarRejectsOwnerMismatchAndAllowsAuthenticatedUser() throws Exception {
         when(userAccountRepository.findById(userB.getId())).thenReturn(Optional.of(userB));
         when(userFollowRepository.countByFollowedId(userB.getId())).thenReturn(0L);

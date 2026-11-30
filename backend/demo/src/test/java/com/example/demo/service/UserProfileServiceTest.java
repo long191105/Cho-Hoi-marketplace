@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -89,6 +90,7 @@ class UserProfileServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-012")
     void followingOwnProfileIsRejected() {
         when(currentUserService.requireUser()).thenReturn(follower);
         when(userAccountRepository.findById(7L)).thenReturn(Optional.of(follower));
@@ -116,6 +118,7 @@ class UserProfileServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-011")
     void updatingAnotherUsersAvatarIsForbidden() {
         when(currentUserService.requireUser()).thenReturn(follower);
 
@@ -129,6 +132,7 @@ class UserProfileServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-012")
     void followingAlreadyFollowedUserDoesNotCreateDuplicate() {
         when(currentUserService.requireUser()).thenReturn(follower);
         when(userAccountRepository.findById(8L)).thenReturn(Optional.of(profileUser));

@@ -35,6 +35,7 @@ import com.example.demo.repository.UserAccountRepository;
 import com.example.demo.dto.ChatReviewRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -133,6 +134,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-008")
     void userCannotOpenConversationWithTheirOwnListingAndStartSelfReview() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(listingRepository.findById(22L)).thenReturn(Optional.of(listing));
@@ -430,6 +432,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-005")
     void outsiderCannotReadMessagesOrMarkThemRead() {
         UserAccount outsider = user(13L, "Le An");
         when(currentUserService.requireUser()).thenReturn(outsider);
@@ -504,6 +507,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-007")
     void onlySellerCanConfirmSaleForTheCurrentConversation() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
@@ -525,6 +529,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-007")
     void buyerCannotConfirmSaleForSellerListing() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
@@ -539,6 +544,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-009")
     void buyerCanReviewOnlyAfterSaleAndReviewStaysHiddenUntilSecondReview() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
@@ -570,6 +576,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-006")
     void outsiderCannotViewOrSubmitReviewForConversation() {
         UserAccount outsider = user(13L, "Le An");
         when(currentUserService.requireUser()).thenReturn(outsider);
@@ -590,6 +597,7 @@ class ChatServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-009")
     void reviewerCannotSubmitSecondReviewForSameTransaction() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));

@@ -19,6 +19,7 @@ import com.example.demo.model.UserRole;
 import com.example.demo.repository.FavoriteRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -46,7 +47,9 @@ class FavoriteServiceTest {
         listingA.changeStatus(ListingStatus.ACTIVE, null);
     }
 
-    @Test void listReturnsOnlyFavoritesOwnedByCurrentUser() {
+    @Test
+    @Tag("TC-IDOR-004")
+    void listReturnsOnlyFavoritesOwnedByCurrentUser() {
         when(currentUserService.requireUser()).thenReturn(userB);
         when(favoriteRepository.findAllByUserIdOrderByCreatedAtDesc(2L)).thenReturn(List.of());
 
@@ -55,7 +58,9 @@ class FavoriteServiceTest {
         verify(favoriteRepository, never()).findAllByUserIdOrderByCreatedAtDesc(1L);
     }
 
-    @Test void removingListingFavoriteOnlyDeletesCurrentUsersFavorite() {
+    @Test
+    @Tag("TC-IDOR-004")
+    void removingListingFavoriteOnlyDeletesCurrentUsersFavorite() {
         when(currentUserService.requireUser()).thenReturn(userB);
         when(favoriteRepository.findByUserIdAndListingId(2L, 11L)).thenReturn(Optional.empty());
 
@@ -65,7 +70,9 @@ class FavoriteServiceTest {
         verify(favoriteRepository, never()).delete(any(Favorite.class));
     }
 
-    @Test void cannotAddFavoriteForListingThatIsNotActive() {
+    @Test
+    @Tag("TC-IDOR-004")
+    void cannotAddFavoriteForListingThatIsNotActive() {
         when(currentUserService.requireUser()).thenReturn(userB);
         when(favoriteRepository.existsByUserIdAndListingId(2L, 11L)).thenReturn(false);
         when(listingService.getListingForFavorite(11L)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng."));

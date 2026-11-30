@@ -72,3 +72,31 @@ Thêm **6 test** trong `OwnershipVerticalSliceTest`, dùng security filter chain
 - Không có khác biệt 403/404 làm lộ ID giữa ID không tồn tại và tài nguyên của người khác trong các luồng đã kiểm tra: Listing, Chat và Notification đều che bằng 404; avatar trả 403 trước khi tra cứu đích, nên cũng không phân biệt ID tồn tại.
 - HTTP contract cũ xác minh profile truyền principal vào service. Các lát cắt dọc mới vượt qua controller tới service thật để kiểm tra caller JWT được resolve từ security context và repository chỉ truy cập đúng chủ sở hữu.
 - Không chạy kiểm thử số điện thoại (nhóm 4) hoặc thay đổi code production.
+
+
+## Bổ sung: xử lý workbook cho nhóm Phân quyền chủ sở hữu
+
+Ngày xử lý: 30/11/2026
+
+### Đối chiếu và kết quả
+
+- Xử lý 12 case có cột L = “Đồng ý”; cả 12 đã có test phù hợp, không viết thêm test mới.
+- Gắn tag cho 23 phương thức test dùng làm bằng chứng. Không có case “Chính sách” nào trong nhóm này có cột L để trống.
+- Cột P trong workbook ghi giá trị được test khẳng định: mã HTTP, trạng thái sau thao tác, nội dung response hoặc lời gọi repository. Với case chỉ có test service, cột P ghi rõ “Kiểm chứng ở tầng service” và status của `ResponseStatusException`.
+- Kết quả: 12 Pass, 0 Fail, 0 Skipped, 0 case không thể thực hiện. Không có lỗi mới; không cập nhật `BUGS.md`.
+
+### Thực thi
+
+- Sáu lớp đã gắn tag chạy ba lần liên tiếp, không fail. Mỗi lượt: `OwnershipVerticalSliceTest` 6, `ListingDraftServiceTest` 6, `FavoriteServiceTest` 3, `ChatServiceTest` 60, `UserNotificationServiceTest` 7, `UserProfileServiceTest` 8.
+- Toàn bộ suite chạy đúng một lần: 614 lượt, 0 fail, 0 error, 4 skip.
+- Câu lệnh kiểm tra tag IDOR: `rg -n '@Tag("TC-IDOR-' backend/demo/src/test/java`.
+- Rà soát tag Xác thực: `rg -n '@Tag("TC-AUTH-' backend/demo/src/test/java`; đủ cả 32 mã TC-AUTH, không cần bổ sung.
+
+### Chưa bao phủ
+
+- Các test service dùng repository mock, không kiểm tra PostgreSQL thật. Những case này được đánh dấu rõ ở cột P.
+- Không có case nào cần frontend hoặc PostgreSQL thật trong nhóm này.
+
+### Case chính sách chưa duyệt
+
+Không có case “Chính sách” nào của nhóm Phân quyền chủ sở hữu có cột L để trống.

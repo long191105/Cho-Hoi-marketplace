@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -166,6 +167,7 @@ class UserNotificationServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-010")
     void recipientCannotReadAnotherUsersNotification() {
         UserAccount other = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
         ReflectionTestUtils.setField(other, "id", 8L);
@@ -186,6 +188,7 @@ class UserNotificationServiceTest {
     }
 
     @Test
+    @Tag("TC-IDOR-010")
     void markAllReadOnlyTargetsTheAuthenticatedRecipient() {
         UserAccount other = new UserAccount("Other", "other@example.com", "hashed", null, UserRole.MEMBER);
         ReflectionTestUtils.setField(other, "id", 8L);
