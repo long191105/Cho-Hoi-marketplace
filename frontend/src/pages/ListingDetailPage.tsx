@@ -4,7 +4,7 @@ import type { Listing } from '../domain/Listing'
 import { ListingCard } from '../components/ListingCard'
 import { ReportButton } from '../components/ReportButton'
 import type { MarketplaceApi } from '../services/MarketplaceApi'
-import { formatImageUrl } from '../services/ImageUrl'
+import { formatImageUrl, getOriginalImageUrl } from '../services/ImageUrl'
 
 interface ListingDetailPageProps {
   listing: Listing
@@ -157,7 +157,7 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
                 <button type="button" aria-label="Đóng ảnh" onClick={() => setIsImageViewerOpen(false)}><X size={24} /></button>
               </div>
               <div className="detail-image-viewer-stage">
-                <img src={formatImageUrl(gallery[activeImageIndex], 2000)} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
+                <img src={getOriginalImageUrl(gallery[activeImageIndex])} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
                 {gallery.length > 1 && <>
                   <button type="button" className="detail-image-viewer-arrow detail-image-viewer-previous" aria-label="Xem ảnh trước" onClick={() => moveImage(-1)}><ChevronLeft size={28} /></button>
                   <button type="button" className="detail-image-viewer-arrow detail-image-viewer-next" aria-label="Xem ảnh tiếp theo" onClick={() => moveImage(1)}><ChevronRight size={28} /></button>

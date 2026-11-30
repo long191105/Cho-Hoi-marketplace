@@ -697,9 +697,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ListingDetailPage.tsx": {
-    "mtime": 1796038826.1519418,
-    "seen": 1796038879.5522969,
-    "ast_hash": "5c47460b44e5a03002a3146b18972a1b",
+    "mtime": 1796039564.0160377,
+    "seen": 1796039859.6805308,
+    "ast_hash": "145b4cc1daf79ec982001b67b49ee428",
     "semantic_hash": ""
   },
   "frontend/src/pages/MyListingsPage.tsx": {
@@ -739,10 +739,10 @@
     "semantic_hash": ""
   },
   "frontend/src/services/ImageUrl.ts": {
-    "mtime": 1795589938.5927467,
-    "seen": 1795602377.6819556,
-    "ast_hash": "696df991200a209b18398cb79e67ef64",
-    "semantic_hash": "696df991200a209b18398cb79e67ef64"
+    "mtime": 1796039564.0030887,
+    "seen": 1796039859.6805308,
+    "ast_hash": "532a5c44c51f874ffd8976fd3fcfde33",
+    "semantic_hash": ""
   },
   "frontend/src/services/MarketplaceApi.ts": {
     "mtime": 1795944285.2325563,
