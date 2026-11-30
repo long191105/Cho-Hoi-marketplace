@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Heart, MapPin, MessageCircle, Phone, Share2, ShieldCheck, X } from 'lucide-react'
 import type { Listing } from '../domain/Listing'
 import { ListingCard } from '../components/ListingCard'
 import { ReportButton } from '../components/ReportButton'
@@ -27,6 +27,7 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
   const [isLoadingPhone, setIsLoadingPhone] = useState(false)
   const [shareMessage, setShareMessage] = useState('')
   const [activeImage, setActiveImage] = useState(0)
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false)
   const gallery = listing.images
   const activeImageIndex = Math.min(activeImage, gallery.length - 1)
   const conditionSpec = listing.specs.find((spec) => spec === 'Hàng mới' || spec === 'Đã sử dụng')
@@ -34,8 +35,29 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
 
   function moveImage(direction: -1 | 1) {
     if (gallery.length < 2) return
-    setActiveImage((activeImageIndex + direction + gallery.length) % gallery.length)
+    setActiveImage((current) => (Math.min(current, gallery.length - 1) + direction + gallery.length) % gallery.length)
   }
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setIsImageViewerOpen(false)
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        const direction = event.key === 'ArrowLeft' ? -1 : 1
+        setActiveImage((current) => (Math.min(current, gallery.length - 1) + direction + gallery.length) % gallery.length)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isImageViewerOpen, gallery.length])
 
   async function revealPhone() {
     if (phone) {
@@ -77,7 +99,14 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
         <section className="detail-main">
           <div className="detail-gallery">
             <div className="detail-main-image">
-              <img src={formatImageUrl(gallery[activeImageIndex], 800)} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
+              <button
+                type="button"
+                className="detail-main-image-trigger"
+                aria-label={`Phóng to ảnh ${activeImageIndex + 1} của ${listing.title}`}
+                onClick={() => setIsImageViewerOpen(true)}
+              >
+                <img src={formatImageUrl(gallery[activeImageIndex], 800)} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
+              </button>
               {gallery.length > 1 && <>
                 <button
                   type="button"
@@ -111,6 +140,43 @@ export function ListingDetailPage({ listing, related, saved, currentUserId, onBa
               </button>)}
             </div>}
           </div>
+          {isImageViewerOpen && <div
+            className="detail-image-viewer-backdrop"
+            role="presentation"
+            onClick={() => setIsImageViewerOpen(false)}
+          >
+            <section
+              className="detail-image-viewer"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Ảnh sản phẩm: ${listing.title}`}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="detail-image-viewer-toolbar">
+                <span>{activeImageIndex + 1} / {gallery.length}</span>
+                <button type="button" aria-label="Đóng ảnh" onClick={() => setIsImageViewerOpen(false)}><X size={24} /></button>
+              </div>
+              <div className="detail-image-viewer-stage">
+                <img src={formatImageUrl(gallery[activeImageIndex], 2000)} alt={`${listing.title} - ảnh ${activeImageIndex + 1}`} />
+                {gallery.length > 1 && <>
+                  <button type="button" className="detail-image-viewer-arrow detail-image-viewer-previous" aria-label="Xem ảnh trước" onClick={() => moveImage(-1)}><ChevronLeft size={28} /></button>
+                  <button type="button" className="detail-image-viewer-arrow detail-image-viewer-next" aria-label="Xem ảnh tiếp theo" onClick={() => moveImage(1)}><ChevronRight size={28} /></button>
+                </>}
+              </div>
+              {gallery.length > 1 && <div className="detail-image-viewer-thumbnails" aria-label="Chọn ảnh sản phẩm">
+                {gallery.map((image, index) => <button
+                  key={`${index}-${image}`}
+                  type="button"
+                  className={index === activeImageIndex ? 'thumbnail-active' : ''}
+                  aria-label={`Xem ảnh ${index + 1}`}
+                  aria-pressed={index === activeImageIndex}
+                  onClick={() => setActiveImage(index)}
+                >
+                  <img src={formatImageUrl(image, 240)} alt="" />
+                </button>)}
+              </div>}
+            </section>
+          </div>}
           <div className="detail-info-card">
             <div className="detail-category-row"><span>{listing.category}</span><span>{conditionSpec ?? listing.conditionLabel}</span><span>Đăng {listing.postedAt}</span></div>
             <h1>{listing.title}</h1>
