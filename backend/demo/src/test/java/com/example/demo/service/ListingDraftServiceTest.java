@@ -44,6 +44,8 @@ class ListingDraftServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-001")
+    @Tag("TC-LST-023")
     void savesAndRestoresAnIncompleteDraftForTheCurrentUser() {
         ListingDraftRequest request = new ListingDraftRequest(
                 "Máy ảnh",
@@ -83,6 +85,7 @@ class ListingDraftServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-023")
     void deletesTheCurrentUsersDraft() {
         when(currentUserService.requireUser()).thenReturn(seller);
 
@@ -130,6 +133,7 @@ class ListingDraftServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-023")
     void savingDraftAgainOverwritesExistingDraftForTheSameSeller() {
         ListingDraftRequest firstRequest = draftRequest("First title");
         ListingDraftRequest secondRequest = draftRequest("Replacement title");
@@ -147,6 +151,26 @@ class ListingDraftServiceTest {
         verify(listingDraftRepository, org.mockito.Mockito.times(2)).save(saves.capture());
         assertEquals(secondRequest.title(), listingDraftService.getCurrentDraft().title());
         assertEquals(seller, ReflectionTestUtils.getField(saves.getAllValues().getLast(), "seller"));
+    }
+
+
+    @Test
+    @Tag("TC-LST-023")
+    void readingDraftAfterDeletionReturnsEmpty() {
+        java.util.concurrent.atomic.AtomicBoolean deleted = new java.util.concurrent.atomic.AtomicBoolean(false);
+        ListingDraft existing = new ListingDraft(seller, "{}", Instant.now());
+        when(currentUserService.requireUser()).thenReturn(seller);
+        when(listingDraftRepository.findBySellerId(7L)).thenAnswer(invocation ->
+                deleted.get() ? Optional.empty() : Optional.of(existing));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            deleted.set(true);
+            return null;
+        }).when(listingDraftRepository).deleteBySellerId(7L);
+
+        listingDraftService.deleteCurrentDraft();
+
+        assertEquals(null, listingDraftService.getCurrentDraft());
+        verify(listingDraftRepository).deleteBySellerId(7L);
     }
 
     private static ListingDraftRequest draftRequest(String title) {

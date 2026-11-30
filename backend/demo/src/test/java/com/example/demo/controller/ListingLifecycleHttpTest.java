@@ -25,6 +25,7 @@ import com.example.demo.support.AbstractSecuredMvcTest;
 import com.example.demo.support.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -49,6 +50,7 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-LST-001")
     void validCreatePassesValidatedRequestToServiceAndReturnsCreated() throws Exception {
         Listing listing = TestDataFactory.listing(member);
         listing.changeStatus(ListingStatus.PENDING, null);
@@ -69,6 +71,7 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-LST-009")
     void createRequiresAuthentication() throws Exception {
         mockMvc.perform(post("/api/listings")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -79,6 +82,7 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-LST-009")
     void lockedAccountCannotCreateListing() throws Exception {
         UserAccount locked = TestDataFactory.lockedMember();
         when(userDetailsService.loadUserByUsername(locked.getEmail())).thenReturn(locked);
@@ -93,6 +97,10 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @ParameterizedTest(name = "invalid create body: {0}")
+    @Tag("TC-LST-003")
+    @Tag("TC-LST-004")
+    @Tag("TC-LST-005")
+    @Tag("TC-LST-006")
     @MethodSource("invalidListingBodies")
     void invalidCreateFieldsAreRejectedBeforeService(String label, String body) throws Exception {
         mockMvc.perform(post("/api/listings")
@@ -105,6 +113,7 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @ParameterizedTest
+    @Tag("TC-LST-018")
     @MethodSource("invalidStatusBodies")
     void invalidPatchStatusBodyReturnsBadRequest(String body) throws Exception {
         mockMvc.perform(patch("/api/listings/212/status")
@@ -117,6 +126,36 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-LST-022")
+    void mineAcceptsSizeOneHundredAndReturnsFilteredPage() throws Exception {
+        when(listingService.getMyListings("ACTIVE", 0, 100)).thenReturn(org.springframework.data.domain.Page.empty(
+                org.springframework.data.domain.PageRequest.of(0, 100)));
+
+        mockMvc.perform(get("/api/listings/mine").param("status", "ACTIVE").param("size", "100")
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size").value(100));
+
+        verify(listingService).getMyListings("ACTIVE", 0, 100);
+    }
+
+    @ParameterizedTest
+    @Tag("TC-LST-022")
+    @MethodSource("invalidMineQueries")
+    void mineInvalidStatusOrOversizedPageReturnsActualHttp400(String statusValue, String sizeValue) throws Exception {
+        String queryStatus = statusValue == null ? "ACTIVE" : statusValue;
+        int querySize = Integer.parseInt(sizeValue);
+        when(listingService.getMyListings(queryStatus, 0, querySize))
+                .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST));
+
+        mockMvc.perform(get("/api/listings/mine").param("status", queryStatus).param("size", sizeValue)
+                        .header("Authorization", bearer(token)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @Tag("TC-LST-002")
     void publicListingJsonOmitsPhoneEmailAndPasswordHash() throws Exception {
         Listing publicListing = TestDataFactory.listing(member);
         ReflectionTestUtils.setField(publicListing, "id", 213L);
@@ -128,6 +167,84 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(publicListing.getContactPhone()))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(member.getEmail()))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("test-hash"))));
+    }
+
+    @Test
+    @Tag("TC-LST-002")
+    @Tag("TC-LST-024")
+    void publicSearchResponseContainsOnlyActiveListingResults() throws Exception {
+        Listing active = TestDataFactory.listing(member);
+        ReflectionTestUtils.setField(active, "id", 214L);
+        active.changeStatus(ListingStatus.ACTIVE, null);
+        when(listingService.search(null, null, null, null, null, null, "newest", 0, 20))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(
+                        List.of(ListingResponse.from(active)),
+                        org.springframework.data.domain.PageRequest.of(0, 20), 1));
+
+        mockMvc.perform(get("/api/listings"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].status").value("ACTIVE"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("PENDING"))));
+    }
+
+    @Test
+    @Tag("TC-LST-003")
+    void titleWithNineCharactersReturnsActualHttp400() throws Exception {
+        mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody("10.00").replace("Valid listing title", "123456789")))
+                .andExpect(status().isBadRequest());
+        verify(listingService, never()).create(any(CreateListingRequest.class));
+    }
+
+    @Test
+    @Tag("TC-LST-004")
+    void descriptionWithNineteenCharactersReturnsActualHttp400() throws Exception {
+        mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody("10.00").replace(
+                                "A sufficiently long description for this listing.", "1234567890123456789")))
+                .andExpect(status().isBadRequest());
+        verify(listingService, never()).create(any(CreateListingRequest.class));
+    }
+
+    @Test
+    @Tag("TC-LST-018")
+    void unsupportedStatusTargetsReturnActualHttp400() throws Exception {
+        for (String target : List.of("SOLD", "PENDING")) {
+            when(listingService.updateStatus(212L, ListingStatus.valueOf(target)))
+                    .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.BAD_REQUEST));
+            mockMvc.perform(patch("/api/listings/212/status")
+                            .header("Authorization", bearer(token))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"" + target + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(listingService, org.mockito.Mockito.times(2))
+                .updateStatus(any(Long.class), any(ListingStatus.class));
+    }
+
+    @ParameterizedTest
+    @Tag("TC-LST-028")
+    @MethodSource("invalidDetailIds")
+    void invalidDetailIdsReturnApiErrorBadRequest(String invalidId) throws Exception {
+        mockMvc.perform(get("/api/listings/{id}", invalidId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Mã tin đăng không hợp lệ."))
+                .andExpect(jsonPath("$.path").value("/api/listings/" + invalidId));
+    }
+
+    private static Stream<String> invalidDetailIds() {
+        return Stream.of("abc", "-1", "9223372036854775808");
+    }
+
+    private static Stream<Arguments> invalidMineQueries() {
+        return Stream.of(Arguments.of("UNKNOWN", "20"), Arguments.of(null, "101"));
     }
 
     private static Stream<Arguments> invalidListingBodies() {

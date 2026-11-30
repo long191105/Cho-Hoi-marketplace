@@ -37,6 +37,7 @@ import com.example.demo.support.JwtTestTokens;
 import com.example.demo.support.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -151,6 +152,36 @@ class ListingPhoneVerticalSliceTest {
         System.out.println("GET /api/listings/{id}/phone Cache-Control=" + cacheControl);
         assertNotNull(cacheControl, "Phản hồi phải có Cache-Control để ghi nhận chính sách bộ nhớ đệm.");
         assertTrue(cacheControl.contains("no-store"), "Cache-Control thực tế: " + cacheControl);
+    }
+
+    @Test
+    @Tag("TC-LST-002")
+    @Tag("TC-LST-027")
+    void activePublicDetailReturnsActualResponseAndIncrementsViews() throws Exception {
+        listing.changeStatus(ListingStatus.ACTIVE, null);
+
+        mockMvc.perform(get("/api/listings/{id}", listingId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        assertEquals(1L, listing.getViews());
+    }
+
+    @ParameterizedTest
+    @Tag("TC-LST-002")
+    @Tag("TC-LST-027")
+    @EnumSource(value = ListingStatus.class, names = {
+            "PENDING", "HIDDEN", "SOLD", "REJECTED", "EXPIRED", "DELETED"
+    })
+    void nonActivePublicDetailReturnsActualHttp404WithoutIncrementingViews(ListingStatus listingStatus)
+            throws Exception {
+        listing.changeStatus(listingStatus, null);
+
+        mockMvc.perform(get("/api/listings/{id}", listingId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(NOT_FOUND_MESSAGE));
+
+        assertEquals(0L, listing.getViews());
     }
 
     @ParameterizedTest

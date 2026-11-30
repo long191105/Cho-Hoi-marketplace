@@ -76,6 +76,8 @@ class UserNotificationServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-011")
+    @Tag("TC-LST-014")
     void savesWebsiteNotificationAndPublishesEmailAfterModerationOutcome() {
         notificationService.notifyListingStatus(seller, listing, ListingStatus.REJECTED, "Thiếu hình ảnh.");
 

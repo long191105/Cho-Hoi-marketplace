@@ -27,6 +27,7 @@ import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -221,6 +222,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-019")
     void memberCanRemoveOwnHiddenListingWithoutDeletingConversationData() {
         pendingListing.changeStatus(ListingStatus.HIDDEN, null);
         when(currentUserService.requireUser()).thenReturn(seller);
@@ -275,6 +277,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-020")
     void memberCanPermanentlyDeleteOwnRejectedListing() {
         pendingListing.changeStatus(ListingStatus.REJECTED, "Tin không phù hợp.");
         when(currentUserService.requireUser()).thenReturn(seller);
@@ -348,6 +351,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-014")
     void rejectingListingAlsoDeletesConversationNotificationsAndConversations() {
         UserAccount buyer = new UserAccount("Buyer", "buyer@example.com", "hashed", null, UserRole.MEMBER);
         ReflectionTestUtils.setField(buyer, "id", 8L);
@@ -410,6 +414,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-010")
     void createGiveawayListingPersistsFreePriceAndGiveawayFlag() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
@@ -441,6 +446,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-010")
     void giveawayListingCannotHaveACharge() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
@@ -506,6 +512,7 @@ class ListingServiceTest {
             "-1, 1",
             "0, -1"
     })
+    @Tag("TC-LST-025")
     void searchRejectsInvalidPagingParameters(int page, int size) {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -542,6 +549,7 @@ class ListingServiceTest {
             "999999, 0",
             "0.01, 0"
     })
+    @Tag("TC-LST-025")
     void searchRejectsMinimumPriceAboveMaximum(String minimum, String maximum) {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -573,6 +581,7 @@ class ListingServiceTest {
             "https://example.com/photo\nimage.jpg",
             "blob:https://example.com/photo.jpg"
     })
+    @Tag("TC-LST-007")
     void createRejectsImageValuesThatAreNotHttpsUrls(String image) {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
@@ -586,6 +595,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-001")
     void newlyCreatedListingStartsPendingAndZeroPriceIsAllowedForRegularListing() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
@@ -606,6 +616,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-008")
     void createRejectsUnknownCategoryWithoutSavingListing() {
         when(currentUserService.requireUser()).thenReturn(seller);
         when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(false);
@@ -637,6 +648,7 @@ class ListingServiceTest {
 
     @ParameterizedTest
     @MethodSource("listingStatuses")
+    @Tag("TC-LST-027")
     void publicDetailReturnsOnlyActiveListings(ListingStatus status) {
         pendingListing.changeStatus(status, null);
         when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing));
@@ -656,6 +668,9 @@ class ListingServiceTest {
 
     @ParameterizedTest(name = "{0} -> {1} returns {2}")
     @MethodSource("statusTransitionMatrix")
+    @Tag("TC-LST-015")
+    @Tag("TC-LST-016")
+    @Tag("TC-LST-017")
     void patchStatusUsesCurrentStatusAndAllowedTargets(
             ListingStatus current,
             ListingStatus target,
@@ -679,6 +694,7 @@ class ListingServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"PENDING", "EXPIRED", "DELETED"})
+    @Tag("TC-LST-021")
     void deleteRejectsPendingExpiredAndDeletedListings(String currentStatus) {
         ListingStatus status = ListingStatus.valueOf(currentStatus);
         pendingListing.changeStatus(status, null);
@@ -696,6 +712,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-011")
     void moderationApprovesPendingListingAndChangesItsStatus() {
         when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing));
 
@@ -707,6 +724,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-014")
     void rejectedPendingListingIsDeletedAndCannotBeViewedPublicly() {
         when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing), Optional.empty());
         when(chatConversationRepository.findAllByListingId(41L)).thenReturn(List.of());
@@ -723,6 +741,7 @@ class ListingServiceTest {
 
     @ParameterizedTest
     @MethodSource("alreadyModeratedStatuses")
+    @Tag("TC-LST-012")
     void moderationRejectsListingsThatAreNoLongerPending(ListingStatus currentStatus) {
         pendingListing.changeStatus(currentStatus, null);
         when(listingRepository.findById(41L)).thenReturn(Optional.of(pendingListing));
@@ -738,6 +757,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-012")
     void moderationReturnsNotFoundForMissingListing() {
         when(listingRepository.findById(99L)).thenReturn(Optional.empty());
 
@@ -751,6 +771,7 @@ class ListingServiceTest {
 
     @ParameterizedTest
     @MethodSource("listingStatuses")
+    @Tag("TC-LST-022")
     void mineFiltersByValidStatusAndHandlesDeletedStatus(ListingStatus status) {
         when(currentUserService.requireUser()).thenReturn(seller);
         if (status != ListingStatus.DELETED) {
@@ -773,6 +794,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-022")
     void mineRejectsUnknownStatus() {
         when(currentUserService.requireUser()).thenReturn(seller);
 
@@ -784,6 +806,7 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-022")
     void mineRejectsSizeAboveOneHundred() {
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class, () -> listingService.getMyListings("ACTIVE", 0, 101));
@@ -793,6 +816,8 @@ class ListingServiceTest {
     }
 
     @Test
+    @Tag("TC-LST-024")
+    @Tag("TC-LST-026")
     void searchNormalizesKeywordCategoryLocationAndFallsBackForUnknownSort() {
         SearchCall search = captureSearch("  Canon  ", "  Điện tử ", "  Hà Nội  ", "used",
                 new BigDecimal("1.00"), new BigDecimal("9.00"), "surprise", 2, 100);

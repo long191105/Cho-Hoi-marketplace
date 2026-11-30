@@ -76,3 +76,13 @@ Cả tám mutation đều bị test phát hiện; không thiếu test do mutatio
 - Không kiểm tra việc lộ dữ liệu liên hệ ngoài xác nhận JSON DTO công khai không có phone/email/hash; quyền xem số điện thoại thuộc nhóm 4.
 - Không kiểm tra tính đúng của bộ đếm khi có ghi DB đồng thời; việc này cần nhóm 8.
 - Không có endpoint production khai báo query parameter bắt buộc; lỗi MissingServletRequestParameterException chỉ được tái hiện bằng fixture test-only.
+
+
+## Hoàn tất nhóm workbook: Vòng đời tin (TC-LST-001–028)
+
+- Xử lý 28 case được duyệt: 28 Pass, 0 Fail, 0 Không thể, 0 Skipped. Có 20 case khớp test hiện có và 8 case cần bổ sung test. Không có dòng Chính sách nào của nhóm bị bỏ qua do cột L trống. Hai case Chính sách đã duyệt ghi nhận hành vi hiện tại ở TC-LST-016 và TC-LST-026; OBS-003/OBS-004 đã có trong BUGS.md, không phân loại lại thành bug.
+- Thêm 10 phương thức test mới; gắn tag cho 41 phương thức test, tổng cộng 53 thẻ `@Tag`. Đủ tag TC-LST-001 đến TC-LST-028. Lệnh rà tag: `rg -n 'TC-LST-' backend/demo/src/test/java`.
+- Sáu lớp test mới/sửa đã chạy liên tiếp ba lượt: ListingLifecycleHttpTest (25/lượt), ListingPhoneVerticalSliceTest (18/lượt), ListingServiceTest (141/lượt), ListingDraftServiceTest (7/lượt), UserNotificationServiceTest (7/lượt), ListingModerationEmailListenerTest (1/lượt); tất cả 0 fail, 0 error.
+- Toàn suite chạy đúng một lần: 632 test, 0 fail, 0 error, 4 skipped.
+- Kết quả thực tế và tên test đã ghi ở cột M–Q trong workbook. Các test tìm kiếm dùng mock Criteria/repository; không chạy truy vấn PostgreSQL. TC-LST-002 xác nhận service tạo tiêu chí status ACTIVE và controller trả response search chứa ACTIVE; nội dung lọc SQL thực tế chưa được kiểm chứng bằng PostgreSQL.
+- Chưa phát hiện khác biệt so với kỳ vọng đã duyệt; không thêm mục BUG/OBS mới. Báo cáo được ghi UTF-8.

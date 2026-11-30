@@ -559,9 +559,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingDraftServiceTest.java": {
-    "mtime": 1796030256.4181046,
-    "seen": 1796030477.9973416,
-    "ast_hash": "61266a7f8ddf7cc43207d0563f1401d1",
+    "mtime": 1796031533.901585,
+    "seen": 1796031539.891217,
+    "ast_hash": "010e5fe6ccaebff1a271e1fba9925eda",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingReportServiceTest.java": {
@@ -571,9 +571,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1795979673.9210336,
-    "seen": 1796023256.766433,
-    "ast_hash": "62ce04dc7d0f6df6908370b5772a4eab",
+    "mtime": 1796031848.884353,
+    "seen": 1796031854.0360363,
+    "ast_hash": "18ed4e4e678680da3b2e01b86ed4b7b1",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -2071,15 +2071,15 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingModerationEmailListenerTest.java": {
-    "mtime": 1795672866.5825682,
-    "seen": 1795714888.9197142,
-    "ast_hash": "b96b267e97a683477a0bff91f3fc3edb",
+    "mtime": 1796031189.174338,
+    "seen": 1796031212.4294639,
+    "ast_hash": "e0776f9f2a5d6c313e2f94b817bbe5af",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserNotificationServiceTest.java": {
-    "mtime": 1796030256.4236524,
-    "seen": 1796030477.9973416,
-    "ast_hash": "acbdb4436ca911edc82ca41761000741",
+    "mtime": 1796031189.174338,
+    "seen": 1796031212.4294639,
+    "ast_hash": "b0eab44272ff3e9f8f5060d746a18a68",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserProfileServiceTest.java": {
@@ -2353,9 +2353,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingLifecycleHttpTest.java": {
-    "mtime": 1795976464.5477972,
-    "seen": 1795976647.3786302,
-    "ast_hash": "9c75be4539a59575174d44e07063c9cf",
+    "mtime": 1796031770.1877723,
+    "seen": 1796031776.8585098,
+    "ast_hash": "1ef6f6fba5457922fe055c18c034f854",
     "semantic_hash": ""
   },
   "docs/test-reports/03-vong-doi-tin.md": {
@@ -2383,9 +2383,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneVerticalSliceTest.java": {
-    "mtime": 1796021892.170134,
-    "seen": 1796023256.7654233,
-    "ast_hash": "add139093fe6aeec66a87bb85fa1d9d8",
+    "mtime": 1796031153.7217228,
+    "seen": 1796031212.428459,
+    "ast_hash": "6b6279cd5a8fe9c11ecc5c5f06eb4f9b",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/testfixture/ApiExceptionHandlerTestApplication.java": {
