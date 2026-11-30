@@ -64,3 +64,13 @@
 - Hành vi trong code: ListingService#getActiveListing đọc Listing, gọi Listing#incrementViews và dựa vào JPA dirty checking khi transaction commit. Không có câu lệnh tăng nguyên tử, trường @Version hoặc cơ chế bỏ lượt xem trùng. Mỗi GET /api/listings/{id} công khai thành công đều tăng lượt xem, kể cả người đó gọi lặp lại hoặc người bán tự xem; endpoint không yêu cầu đăng nhập.
 - Rủi ro: các request đồng thời có thể cùng đọc một giá trị bộ đếm rồi ghi đè nhau, làm mất lượt tăng. Đây là quan sát từ code; nếu cần, kiểm chứng persistence bằng request DB đồng thời ở nhóm 8.
 - Căn cứ code: ListingService#getActiveListing, Listing#incrementViews, Listing (không có @Version).
+
+### OBS-010: API quản trị người dùng trả email
+- Hành vi hiện tại: `GET /api/admin/users` tuần tự hóa trường `email` trong `AdminUserResponse`; test HTTP với vai trò ADMIN nhận được email mẫu, không nhận phone hoặc password hash.
+- Lý do hợp lý: email giúp quản trị viên nhận diện tài khoản; endpoint nằm dưới `/api/admin/**` và yêu cầu vai trò ADMIN.
+- Test liên quan: `ContactDataExposureHttpTest#adminUsersJsonCurrentlyIncludesEmailButNotPhoneOrPasswordHash`.
+
+### OBS-011: Log DEBUG của Spring MVC có thể in `toString()` của DTO
+- Hành vi quan sát được: khi chạy HTTP test, logger DEBUG của `RequestResponseBodyMethodProcessor` in record phản hồi, gồm `PhoneResponse[phone=0900000001]`, và in record request `CreateListingRequest`. DTO dạng record tự sinh `toString()` từ mọi component; các request xác thực còn có email, password, OTP hoặc credential Google.
+- Phạm vi và mức độ: đây là log của Spring MVC phụ thuộc cấu hình mức log, không phải lời gọi log trực tiếp trong mã ứng dụng. Tệp cấu hình backend không đặt rõ mức log này; chưa xác minh cấu hình môi trường triển khai. Nếu môi trường triển khai đang ghi OTP, password, password hash hoặc token ở mức DEBUG thì phân loại lại là BUG High. Hiện ghi OBS vì chưa xác nhận cấu hình đó.
+- Test liên quan: `ListingPhoneVerticalSliceTest#activeListingReturnsPhoneThroughSecurityControllerAndRealService`; `ContactDataExposureHttpTest#createListingResponseDoesNotReturnSubmittedPhoneSellerEmailOrPasswordHash`.
