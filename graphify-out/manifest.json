@@ -697,9 +697,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/ListingDetailPage.tsx": {
-    "mtime": 1795939610.1692283,
-    "seen": 1795970114.0303388,
-    "ast_hash": "f3471779aa05c9ffc197e39eff8d4e52",
+    "mtime": 1796035836.8213348,
+    "seen": 1796035845.9625287,
+    "ast_hash": "15b388f1a7d2db84356e0f8d74442ce6",
     "semantic_hash": ""
   },
   "frontend/src/pages/MyListingsPage.tsx": {
