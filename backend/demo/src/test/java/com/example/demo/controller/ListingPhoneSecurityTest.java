@@ -15,6 +15,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +62,7 @@ class ListingPhoneSecurityTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-001")
     void anonymousCannotRetrieveSellerPhone() throws Exception {
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
                 .andExpect(status().isUnauthorized())
@@ -71,6 +73,7 @@ class ListingPhoneSecurityTest extends AbstractSecuredMvcTest {
 
     @ParameterizedTest
     @EnumSource(value = UserRole.class, names = { "MEMBER", "ADMIN" })
+    @Tag("TC-CTC-003")
     void authenticatedUserCanRetrieveSellerPhone(UserRole role) throws Exception {
         UserAccount account = role == UserRole.ADMIN ? admin : member;
 
@@ -83,6 +86,18 @@ class ListingPhoneSecurityTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("TC-CTC-003")
+    void repeatedAuthenticatedPhoneRequestsRemainAllowed() throws Exception {
+        for (int request = 0; request < 5; request++) {
+            mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID)
+                            .header("Authorization", "Bearer " + tokens.valid(member)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.phone").value(PHONE));
+        }
+    }
+
+    @Test
+    @Tag("TC-CTC-002")
     void lockedUserCannotRetrieveSellerPhone() throws Exception {
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID)
                         .header("Authorization", "Bearer " + tokens.valid(lockedMember)))

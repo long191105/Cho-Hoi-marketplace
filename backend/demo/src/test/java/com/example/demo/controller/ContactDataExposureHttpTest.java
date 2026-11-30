@@ -38,6 +38,7 @@ import com.example.demo.support.JwtTestTokens;
 import com.example.demo.support.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ResolvableType;
 import org.springframework.data.domain.PageImpl;
@@ -132,6 +133,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-008")
     void everySensitiveResponseDtoFieldHasAnExplicitAllowlistReason() throws Exception {
         Set<Class<?>> returnedTypes = controllerResponseTypes(handlerMapping);
         assertTrue(returnedTypes.contains(ListingDraftRequest.class),
@@ -191,6 +193,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void listingSearchJsonDoesNotContainSellerPhoneEmailOrPasswordHash() throws Exception {
         when(listingService.search(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
                 eq("newest"), eq(0), eq(20)))
@@ -204,6 +207,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void favoritesJsonDoesNotContainSellerPhoneEmailOrPasswordHash() throws Exception {
         when(favoriteService.list()).thenReturn(List.of(listingResponse));
 
@@ -216,6 +220,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void publicProfileJsonDoesNotContainPhoneEmailOrPasswordHash() throws Exception {
         when(userProfileService.getProfile(eq(userId), isNull()))
                 .thenReturn(new UserProfileResponse(userId, seller.getFullName(), null, 0, false, false));
@@ -228,6 +233,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void chatConversationsJsonDoesNotContainSellerPhoneEmailOrPasswordHash() throws Exception {
         when(chatService.listConversations()).thenReturn(List.of(new ChatConversationResponse(
                 Long.toString(conversationId), Long.toString(listingId), listing.getTitle(), listing.getImageUrl(),
@@ -243,6 +249,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void chatMessagesJsonDoesNotContainSellerPhoneEmailOrPasswordHash() throws Exception {
         when(chatService.getMessages(conversationId)).thenReturn(List.of(new ChatMessageResponse(
                 Long.toString(messageId), Long.toString(conversationId), Long.toString(userId), seller.getFullName(),
@@ -257,6 +264,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void notificationsJsonDoesNotContainPhoneEmailOrPasswordHash() throws Exception {
         when(userNotificationService.listForCurrentUser()).thenReturn(new NotificationFeedResponse(
                 List.of(new UserNotificationResponse(notificationId, "NEW_MESSAGE", "Tin nhắn mới", "Có tin nhắn mới",
@@ -271,6 +279,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void publicUserReviewsJsonDoesNotContainPhoneEmailOrPasswordHash() throws Exception {
         when(chatService.getPublishedReviewsForUser(userId)).thenReturn(List.of(new ChatReviewResponse(
                 Long.toString(reviewId), Long.toString(userId), seller.getFullName(), listing.getTitle(), 5,
@@ -285,6 +294,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void createListingResponseDoesNotReturnSubmittedPhoneSellerEmailOrPasswordHash() throws Exception {
         when(listingService.create(any(com.example.demo.dto.CreateListingRequest.class))).thenReturn(listingResponse);
         String requestBody = """
@@ -315,6 +325,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void myListingsJsonCurrentlyContainsNoPhoneOrEmail() throws Exception {
         when(listingService.getMyListings(isNull(), eq(0), eq(20)))
                 .thenReturn(new PageImpl<>(List.of(listingResponse), PageRequest.of(0, 20), 1));
@@ -328,6 +339,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-007")
     void adminListingsJsonCurrentlyContainsNoPhoneOrEmail() throws Exception {
         when(listingService.adminSearch(eq("PENDING"), eq(0), eq(20)))
                 .thenReturn(new PageImpl<>(List.of(listingResponse), PageRequest.of(0, 20), 1));
@@ -342,6 +354,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    @Tag("TC-CTC-009")
     void adminUsersJsonCurrentlyIncludesEmailButNotPhoneOrPasswordHash() throws Exception {
         when(userAccountRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(seller)));

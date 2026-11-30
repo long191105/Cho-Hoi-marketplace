@@ -571,9 +571,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1796033516.6871836,
-    "seen": 1796033582.4863784,
-    "ast_hash": "e81e3b6c242c9742c0cd72c76e75f3f3",
+    "mtime": 1796034082.354839,
+    "seen": 1796034099.4372082,
+    "ast_hash": "8f1acfeac09add20884b856233fab067",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -2035,9 +2035,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/BrevoEmailService.java": {
-    "mtime": 1795672866.5825682,
-    "seen": 1795714888.9187088,
-    "ast_hash": "02b0ad92c3d9ad637c0f1e929401fd69",
+    "mtime": 1796034994.4352174,
+    "seen": 1796035066.884431,
+    "ast_hash": "9104c2e6c33cfe19aef61a45bfb8c0bf",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/ListingModerationEmailEvent.java": {
@@ -2065,9 +2065,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/BrevoEmailServiceTest.java": {
-    "mtime": 1795672866.5825682,
-    "seen": 1795714888.9197142,
-    "ast_hash": "862076f5b713413d57d7780e2a91be49",
+    "mtime": 1796035006.5405183,
+    "seen": 1796035066.8874176,
+    "ast_hash": "f5c67dc6cc7a64b91c6ea5051278c45d",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingModerationEmailListenerTest.java": {
@@ -2323,9 +2323,9 @@
     "semantic_hash": ""
   },
   "docs/test-reports/BUGS.md": {
-    "mtime": 1796032996.13715,
-    "seen": 1796033582.4972718,
-    "ast_hash": "d92b01653d1309d94dab3248911c6b82",
+    "mtime": 1796034294.3740458,
+    "seen": 1796035066.9004133,
+    "ast_hash": "7e93dd5984b9d0bbde474185b25df6a5",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/UserProfileIdorHttpTest.java": {
@@ -2353,9 +2353,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingLifecycleHttpTest.java": {
-    "mtime": 1796031770.1877723,
-    "seen": 1796031776.8585098,
-    "ast_hash": "1ef6f6fba5457922fe055c18c034f854",
+    "mtime": 1796033959.9405482,
+    "seen": 1796034099.4362164,
+    "ast_hash": "32fee15de43683df7f58d499e85f6d51",
     "semantic_hash": ""
   },
   "docs/test-reports/03-vong-doi-tin.md": {
@@ -2371,21 +2371,21 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ContactDataExposureHttpTest.java": {
-    "mtime": 1796023153.7124825,
-    "seen": 1796023256.764917,
-    "ast_hash": "8ba96285c627763bcb5d979519b8389a",
+    "mtime": 1796033959.9405482,
+    "seen": 1796034099.4362164,
+    "ast_hash": "dc3404550edf3d7c5f5370460c110179",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneSecurityTest.java": {
-    "mtime": 1795980140.9462316,
-    "seen": 1796023256.7654233,
-    "ast_hash": "c6f15d3947030088fff803901474196d",
+    "mtime": 1796034063.2814302,
+    "seen": 1796034099.4362164,
+    "ast_hash": "7362930188cfedd800a71d7ccd6ae516",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneVerticalSliceTest.java": {
-    "mtime": 1796031153.7217228,
-    "seen": 1796031212.428459,
-    "ast_hash": "6b6279cd5a8fe9c11ecc5c5f06eb4f9b",
+    "mtime": 1796033959.9395485,
+    "seen": 1796034099.4362164,
+    "ast_hash": "c1d409473d78e502b4862a365cb82497",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/testfixture/ApiExceptionHandlerTestApplication.java": {

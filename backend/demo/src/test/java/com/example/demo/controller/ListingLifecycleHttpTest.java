@@ -156,6 +156,7 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
 
     @Test
     @Tag("TC-LST-002")
+    @Tag("TC-CTC-007")
     void publicListingJsonOmitsPhoneEmailAndPasswordHash() throws Exception {
         Listing publicListing = TestDataFactory.listing(member);
         ReflectionTestUtils.setField(publicListing, "id", 213L);
