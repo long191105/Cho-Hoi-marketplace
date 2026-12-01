@@ -147,10 +147,22 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public PhoneResponse getSellerPhone(Long id) {
-        currentUserService.requireUser();
+        var currentUser = currentUserService.requireUser();
         Listing listing = listingRepository.findById(id)
                 .filter(item -> item.getStatus() == ListingStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng."));
+        Long sellerId = listing.getSeller().getId();
+        if (!sellerId.equals(currentUser.getId())) {
+            Long firstUserId = Math.min(currentUser.getId(), sellerId);
+            Long secondUserId = Math.max(currentUser.getId(), sellerId);
+            boolean approved = chatConversationRepository.findByUser1IdAndUser2Id(firstUserId, secondUserId)
+                    .filter(conversation -> conversation.getSeller().getId().equals(sellerId))
+                    .map(com.example.demo.model.ChatConversation::isSellerContactApproved)
+                    .orElse(false);
+            if (!approved) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Người bán chưa xác nhận yêu cầu liên hệ.");
+            }
+        }
         String phone = listing.getContactPhone();
         if (phone == null || phone.isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Người bán chưa cung cấp số điện thoại.");
@@ -202,7 +214,9 @@ public class ListingService {
                 request.price(),
                 request.condition(),
                 request.location().trim(),
-                request.contactPhone().trim(),
+                request.contactPhone() == null || request.contactPhone().isBlank()
+                        ? null
+                        : request.contactPhone().trim(),
                 request.image().trim(),
                 images,
                 seller.getFullName(),

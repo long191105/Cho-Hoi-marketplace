@@ -77,7 +77,9 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
             "com.example.demo.dto.AdminUserResponse#email",
             "Email phục vụ quản trị tài khoản; endpoint chỉ dành cho ADMIN.",
             "com.example.demo.dto.ListingDraftRequest#phone",
-            "Số điện thoại nằm trong bản nháp riêng của người dùng đã xác thực.");
+            "Số điện thoại nằm trong bản nháp riêng của người dùng đã xác thực.",
+            "com.example.demo.dto.ChatConversationResponse#sellerContactApproved",
+            "Trạng thái đồng ý liên hệ, không chứa thông tin liên lạc cá nhân.");
 
     @Autowired
     private MockMvc mockMvc;
@@ -238,7 +240,7 @@ class ContactDataExposureHttpTest extends AbstractSecuredMvcTest {
         when(chatService.listConversations()).thenReturn(List.of(new ChatConversationResponse(
                 Long.toString(conversationId), Long.toString(listingId), listing.getTitle(), listing.getImageUrl(),
                 listing.getPrice(), false, Long.toString(userId), seller.getFullName(), "CO", "Tin nhắn mới",
-                Instant.now(), 0, true, false, false)));
+                Instant.now(), 0, true, false, false, false)));
 
         MvcResult result = mockMvc.perform(get("/api/chat/conversations")
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberToken)))

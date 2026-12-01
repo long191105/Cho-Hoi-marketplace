@@ -89,7 +89,9 @@ Mỗi tin đăng có đường dẫn chia sẻ dạng `https://<frontend-domain>
 
 ## Gọi thoại và video
 
-Mở một cuộc trò chuyện trong Hộp thư rồi chọn biểu tượng điện thoại hoặc camera. Cả hai người cần đăng nhập, đang mở Hộp thư và cho phép trình duyệt truy cập micro/camera; khi chạy ngoài `localhost`, frontend cần được phục vụ qua HTTPS. Người nhận đang trực tuyến sẽ thấy và nghe thông báo cuộc gọi đến; hộp gọi hiển thị trạng thái đổ chuông, đang kết nối và các nút nhận/từ chối. Tín hiệu cuộc gọi đi qua WebSocket đã xác thực, còn âm thanh/hình ảnh truyền trực tiếp giữa hai trình duyệt bằng WebRTC. Hộp thư lưu lịch sử cuộc gọi đã kết nối (kèm thời lượng) và thông báo khi cuộc gọi bị hủy, nhỡ, từ chối, người nhận bận hoặc ngoại tuyến; các thẻ có nút gọi lại. Cuộc gọi không được ghi âm/lưu trữ.
+Người mua có thể gửi tối đa 3 tin nhắn trước khi người bán xác nhận muốn liên hệ. Người bán xác nhận ngay trong hội thoại; sau đó hai bên mới có thể gọi thoại/video và người mua mới được xem số điện thoại tin nếu người bán đã cung cấp. Giới hạn được kiểm tra ở backend cho tin nhắn chữ, media và vị trí. Sau khi xác nhận, mở hội thoại rồi chọn biểu tượng điện thoại hoặc camera. Cả hai người cần đăng nhập, đang mở Hộp thư và cho phép trình duyệt truy cập micro/camera; khi chạy ngoài `localhost`, frontend cần được phục vụ qua HTTPS. Người nhận đang trực tuyến sẽ thấy và nghe thông báo cuộc gọi đến; hộp gọi hiển thị trạng thái đổ chuông, đang kết nối và các nút nhận/từ chối. Tín hiệu cuộc gọi đi qua WebSocket đã xác thực, còn âm thanh/hình ảnh truyền trực tiếp giữa hai trình duyệt bằng WebRTC. Hộp thư lưu lịch sử cuộc gọi đã kết nối (kèm thời lượng) và thông báo khi cuộc gọi bị hủy, nhỡ, từ chối, người nhận bận hoặc ngoại tuyến; các thẻ có nút gọi lại. Cuộc gọi không được ghi âm/lưu trữ.
+
+Khi người dùng đang ở trang khác hoặc chuyển sang tab khác, tin nhắn mới sẽ hiện thành thông báo gồm tên người gửi và nội dung, tự đóng sau 5 giây.
 
 Để gọi được giữa các mạng NAT/firewall khác nhau, cần cấu hình máy chủ TURN tương thích coturn trên backend: đặt `TURN_URLS` (ví dụ `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`) và `TURN_SHARED_SECRET` khớp với `static-auth-secret` của coturn; tùy chọn `TURN_CREDENTIAL_TTL_SECONDS` mặc định là `3600`. Backend tạo thông tin xác thực TURN tạm thời cho người dùng đã đăng nhập nên không cần nhúng shared secret vào frontend. Sau khi cập nhật biến môi trường backend, deploy lại backend. Nếu chưa cấu hình TURN, cuộc gọi chỉ thử STUN và vẫn có thể không kết nối được trên một số mạng.
 
@@ -101,7 +103,7 @@ Với Metered, có thể đặt `TURN_URLS=turn:global.relay.metered.ca:80,turn:
 - Database migration: `backend/demo/src/main/resources/db/migration`.
 - Frontend: `frontend/src/{domain,data,services,components,pages}`.
 
-API hiện hỗ trợ đăng ký/đăng nhập JWT, duyệt và tìm kiếm tin, tạo tin chờ kiểm duyệt, quản lý trạng thái tin, yêu thích, danh mục, nhắn tin và tín hiệu gọi realtime, thông báo tin nhắn/trạng thái kiểm duyệt, báo cáo vi phạm, cùng các công cụ quản trị tin đăng, tài khoản và báo cáo. Người dùng đã đăng nhập có thể gửi báo cáo cho tin đang hiển thị; quản trị viên xem và xử lý báo cáo trong cơ sở dữ liệu. Thông báo được lưu và cập nhật trong trung tâm thông báo. Số điện thoại liên hệ được lưu theo từng tin và chỉ lấy qua API cần đăng nhập; hiện chưa có xác minh OTP.
+API hiện hỗ trợ đăng ký/đăng nhập JWT, duyệt và tìm kiếm tin, tạo tin chờ kiểm duyệt, quản lý trạng thái tin, yêu thích, danh mục, nhắn tin và tín hiệu gọi realtime, thông báo tin nhắn/trạng thái kiểm duyệt, báo cáo vi phạm, cùng các công cụ quản trị tin đăng, tài khoản và báo cáo. Người dùng đã đăng nhập có thể gửi báo cáo cho tin đang hiển thị; quản trị viên xem và xử lý báo cáo trong cơ sở dữ liệu. Thông báo được lưu và cập nhật trong trung tâm thông báo. Số điện thoại liên hệ là tùy chọn khi đăng tin; người mua chỉ xem được số sau khi người bán xác nhận liên hệ (người bán vẫn xem được số trong tin của mình).
 
 ## 4. Kiểm thử & đánh giá
 
@@ -133,19 +135,19 @@ Các kịch bản **TC** bên dưới dùng cho kiểm thử chấp nhận thủ
 | AUTH-06 | Xác thực | Gửi lại OTP liên tiếp trong thời gian chờ hoặc nhập sai quá số lần cho phép; thao tác bị giới hạn theo chính sách. |
 | LIST-01 | Tin đăng | Mở trang khám phá khi chưa đăng nhập; tin đang hoạt động hiển thị, tin chờ duyệt/đã ẩn/đã bán không xuất hiện trong danh sách công khai. |
 | LIST-02 | Tin đăng | Tìm tin theo từ khóa, danh mục và địa điểm; kết quả phù hợp bộ lọc đã chọn. |
-| LIST-03 | Tin đăng | Tạo tin với đủ thông tin hợp lệ và nhiều ảnh; tin được lưu chờ duyệt, ảnh bìa và thứ tự ảnh được giữ nguyên. |
-| LIST-04 | Tin đăng | Tạo tin thiếu trường bắt buộc, giá âm hoặc quá số ảnh cho phép; hệ thống báo lỗi và không tạo tin. |
+| LIST-03 | Tin đăng | Tạo tin với đủ thông tin hợp lệ, không cần số điện thoại và nhiều ảnh; tin được lưu chờ duyệt, ảnh bìa và thứ tự ảnh được giữ nguyên. |
+| LIST-04 | Tin đăng | Tạo tin thiếu trường bắt buộc (ngoại trừ số điện thoại), giá âm hoặc quá số ảnh cho phép; hệ thống báo lỗi và không tạo tin. |
 | LIST-05 | Tin đăng | Tạo tin tặng miễn phí với giá 0; tin được lưu với trạng thái tặng, không bị tính giá hoặc thương lượng. |
 | LIST-06 | Tin đăng | Lưu bản nháp, tải lại trang rồi mở lại biểu mẫu; dữ liệu nháp của đúng tài khoản được khôi phục. |
 | LIST-07 | Tin đăng | Người bán thử tự duyệt tin của mình hoặc chuyển tin sang trạng thái không hợp lệ; hệ thống từ chối và giữ nguyên trạng thái. |
-| LIST-08 | Tin đăng | Thêm/bỏ yêu thích và xem số điện thoại tin; trạng thái yêu thích được cập nhật, số điện thoại chỉ trả về cho người dùng đã đăng nhập và tin đang hoạt động. |
+| LIST-08 | Tin đăng | Thêm/bỏ yêu thích và xem số điện thoại tin; số điện thoại chỉ trả về sau khi người bán xác nhận liên hệ. |
 | CHAT-01 | Nhắn tin | Người mua mở trò chuyện từ tin đang hoạt động; cuộc trò chuyện được tạo và lần mở sau dùng lại cuộc trò chuyện đó. |
-| CHAT-02 | Nhắn tin | Gửi tin nhắn có khoảng trắng đầu/cuối; nội dung được chuẩn hóa và xuất hiện trong lịch sử hội thoại. |
+| CHAT-02 | Nhắn tin | Người mua gửi tối đa 3 tin nhắn trước khi người bán xác nhận; sau khi được xác nhận, hai bên tiếp tục nhắn tin bình thường. |
 | CHAT-03 | Nhắn tin | Gửi nội dung rỗng hoặc vượt giới hạn; hệ thống báo lỗi và không lưu tin nhắn. |
 | CHAT-04 | Nhắn tin | Tài khoản không tham gia hội thoại thử đọc/gửi tin; hệ thống từ chối và không làm lộ nội dung. |
 | CHAT-05 | Nhắn tin | Người nhận mở hội thoại có tin chưa đọc; tin được đánh dấu đã đọc và bộ đếm chưa đọc được cập nhật. |
 | CHAT-06 | Nhắn tin | Gửi vị trí có tọa độ ngoài phạm vi hoặc liên kết bản đồ không được hỗ trợ; hệ thống từ chối dữ liệu không hợp lệ. |
-| CALL-01 | Cuộc gọi | Hai người đang trực tuyến thực hiện cuộc gọi thoại và video, chấp nhận cuộc gọi và kết thúc; trạng thái cùng thời lượng được ghi vào hội thoại. |
+| CALL-01 | Cuộc gọi | Chỉ sau khi người bán xác nhận liên hệ, hai người đang trực tuyến mới thực hiện được cuộc gọi thoại/video; trạng thái và thời lượng được ghi vào hội thoại. |
 | CALL-02 | Cuộc gọi | Người nhận từ chối, đang bận hoặc ngoại tuyến; người gọi nhận đúng trạng thái và lịch sử hiển thị thông báo tương ứng. |
 | CALL-03 | Cuộc gọi | Người gọi hủy khi đang đổ chuông hoặc người nhận không phản hồi; lịch sử ghi nhận cuộc gọi đã hủy/nhỡ. |
 | CALL-04 | Cuộc gọi | Thử gọi khi trình duyệt chưa cấp quyền micro/camera hoặc đang ở mạng hạn chế; giao diện báo lỗi/kết nối phù hợp, không hiển thị cuộc gọi thành công giả. |

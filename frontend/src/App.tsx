@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MarketplaceLayout, type AppView } from './components/MarketplaceLayout'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
@@ -42,6 +42,14 @@ interface NavigationOptions {
   selectedConversationId?: string | null
   previousView?: AppView
   sellReturnView?: AppView
+}
+
+interface ChatToast {
+  id: number
+  senderName: string
+  content: string
+  conversationId: string
+  phase: 'entering' | 'leaving'
 }
 
 function isAppView(value: unknown): value is AppView {
@@ -136,8 +144,24 @@ export function App() {
   const [location, setLocation] = useState('Toàn quốc')
   const [category, setCategory] = useState('Tất cả')
   const [notice, setNotice] = useState('')
+  const [chatToast, setChatToast] = useState<ChatToast | null>(null)
+  const chatToastSequenceRef = useRef(0)
+  const chatToastExitTimerRef = useRef<number | null>(null)
+  const chatToastRemoveTimerRef = useRef<number | null>(null)
   const [authNotice, setAuthNotice] = useState('')
   const updateUnreadMessageCount = useCallback((count: number) => setUnreadMessageCount(count), [])
+  const showIncomingChatToast = useCallback((notification: { senderName: string; content: string; conversationId: string }) => {
+    if (chatToastExitTimerRef.current !== null) window.clearTimeout(chatToastExitTimerRef.current)
+    if (chatToastRemoveTimerRef.current !== null) window.clearTimeout(chatToastRemoveTimerRef.current)
+    const id = ++chatToastSequenceRef.current
+    setChatToast({ ...notification, id, phase: 'entering' })
+    chatToastExitTimerRef.current = window.setTimeout(() => {
+      setChatToast((current) => current?.id === id ? { ...current, phase: 'leaving' } : current)
+    }, 4700)
+    chatToastRemoveTimerRef.current = window.setTimeout(() => {
+      setChatToast((current) => current?.id === id ? null : current)
+    }, 5000)
+  }, [])
 
   const selectedListing = listings.find((listing) => listing.id === selectedId)
     ?? favoriteListings.find((listing) => listing.id === selectedId)
@@ -162,6 +186,11 @@ export function App() {
     const timer = window.setTimeout(() => setNotice(''), 3500)
     return () => window.clearTimeout(timer)
   }, [notice])
+
+  useEffect(() => () => {
+    if (chatToastExitTimerRef.current !== null) window.clearTimeout(chatToastExitTimerRef.current)
+    if (chatToastRemoveTimerRef.current !== null) window.clearTimeout(chatToastRemoveTimerRef.current)
+  }, [])
 
   useEffect(() => {
     if (apiState !== 'connected') return
@@ -945,6 +974,16 @@ export function App() {
       {apiState === 'connecting' && <div className="api-status-banner api-status-connecting" role="status"><span>Đang kết nối Chợ Hời API...</span></div>}
       {user?.status === 'LOCKED' && <div className="account-restriction-banner" role="status"><span><strong>Tài khoản đang bị hạn chế</strong><small>Bạn chỉ có thể xem tin công khai và thông báo. Không thể đăng tin hoặc sử dụng chat.</small></span><button onClick={() => navigate('notifications')}>Xem thông báo</button></div>}
       {notice && <div className="toast-message" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button></div>}
+      {chatToast && <div className={`chat-message-toast${chatToast.phase === 'leaving' ? ' chat-message-toast-leaving' : ''}`} role="status">
+        <button type="button" className="chat-message-toast-open" onClick={() => {
+          setChatToast(null)
+          navigate('messages', { selectedConversationId: chatToast.conversationId })
+        }}>
+          <strong>{chatToast.senderName}</strong>
+          <span>{chatToast.content}</span>
+        </button>
+        <button type="button" className="chat-message-toast-close" onClick={() => setChatToast(null)} aria-label="Đóng thông báo">×</button>
+      </div>}
       {view === 'home' && <ExplorePage listings={activeListings} savedIds={savedIds} categoryCounts={activeCategoryCounts} categories={categoryOptions} onOpen={openListing} onToggleSaved={toggleSaved} onCategory={selectCategory} />}
       {view === 'search' && <SearchPage listings={activeListings} savedIds={savedIds} query={query} categories={categoryOptions} category={category} location={location} onQueryChange={setQuery} onCategoryChange={setCategory} onLocationChange={setLocation} onOpen={openListing} onToggleSaved={toggleSaved} />}
       {view === 'detail' && selectedListing && <ListingDetailPage key={selectedListing.id} listing={selectedListing} related={relatedListings} saved={savedIds.includes(selectedListing.id)} currentUserId={user?.status === 'ACTIVE' ? String(user.id) : null} onBack={() => goBack(previousView === 'detail' ? 'home' : previousView)} onToggleSaved={toggleSaved} onOpen={openListing} onContact={() => void openChat(selectedListing.id)} onSeller={() => openProfile(selectedListing.sellerId)} api={api} onRequireAuth={() => navigate('auth')} onRevealPhone={async (id) => {
@@ -968,7 +1007,7 @@ export function App() {
       {view === 'buying-guide' && <BuyingGuidePage onBack={() => goBack('home')} onExplore={() => navigate('search')} onStartSelling={startNewListing} />}
       {view === 'safety-policy' && <SafetyPolicyPage onBack={() => goBack('home')} />}
       {user?.status === 'ACTIVE' && apiState === 'connected' && <div className={view === 'messages' ? '' : 'inbox-background-listener'} aria-hidden={view !== 'messages'}>
-        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} initialProduct={initialChatProduct} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenProfile={openProfile} onOpenListing={(id) => {
+        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} initialProduct={initialChatProduct} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onIncomingMessage={showIncomingChatToast} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenProfile={openProfile} onOpenListing={(id) => {
           const listing = listings.find((item) => item.id === id)
           if (listing) openListing(listing)
           else setNotice('Không tìm thấy tin đăng liên quan đến cuộc trò chuyện này.')

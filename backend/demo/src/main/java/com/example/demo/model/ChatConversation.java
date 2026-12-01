@@ -49,6 +49,9 @@ public class ChatConversation {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
+    @Column(name = "seller_contact_approved", nullable = false)
+    private boolean sellerContactApproved;
+
     protected ChatConversation() {
     }
 
@@ -82,6 +85,14 @@ public class ChatConversation {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public boolean isSellerContactApproved() {
+        return sellerContactApproved;
+    }
+
+    public void approveSellerContact() {
+        sellerContactApproved = true;
     }
 
     public void touch() {

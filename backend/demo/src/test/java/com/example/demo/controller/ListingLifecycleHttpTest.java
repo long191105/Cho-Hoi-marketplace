@@ -71,6 +71,25 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
     }
 
     @Test
+    void createAcceptsListingWithoutContactPhone() throws Exception {
+        Listing listing = TestDataFactory.listing(member);
+        listing.changeStatus(ListingStatus.PENDING, null);
+        ReflectionTestUtils.setField(listing, "id", 212L);
+        when(listingService.create(any(CreateListingRequest.class))).thenReturn(ListingResponse.from(listing));
+
+        mockMvc.perform(post("/api/listings")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validBody("10.00").replace("\"contactPhone\":\"0912345678\",", "")))
+                .andExpect(status().isCreated());
+
+        org.mockito.ArgumentCaptor<CreateListingRequest> request =
+                org.mockito.ArgumentCaptor.forClass(CreateListingRequest.class);
+        verify(listingService).create(request.capture());
+        org.junit.jupiter.api.Assertions.assertNull(request.getValue().contactPhone());
+    }
+
+    @Test
     @Tag("TC-LST-009")
     void createRequiresAuthentication() throws Exception {
         mockMvc.perform(post("/api/listings")
@@ -259,6 +278,8 @@ class ListingLifecycleHttpTest extends AbstractSecuredMvcTest {
                 Arguments.of("description longer than 2000", validBody("10.00").replace(
                         "A sufficiently long description for this listing.", "x".repeat(2001))),
                 Arguments.of("negative price", validBody("-0.01")),
+                Arguments.of("invalid optional contact phone", validBody("10.00").replace(
+                        "\"contactPhone\":\"0912345678\"", "\"contactPhone\":\"123\"")),
                 Arguments.of("title shorter than minimum", validBody("10.00").replace(
                         "Valid listing title", "Short")),
                 Arguments.of("description shorter than minimum", validBody("10.00").replace(

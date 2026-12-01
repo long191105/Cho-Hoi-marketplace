@@ -239,7 +239,8 @@ class ChatServiceTest {
     @Test
     void persistsMessagesFromConversationParticipants() {
         when(currentUserService.requireUser()).thenReturn(buyer);
-        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 45L);
@@ -254,6 +255,77 @@ class ChatServiceTest {
         assertEquals("22", response.productId());
         verify(conversationRepository).save(conversation);
         verify(notificationService).notifyNewMessage(seller, conversation, buyer, "Chào bạn!");
+    }
+
+    @Test
+    void buyerCannotSendMoreThanThreeMessagesBeforeSellerApproval() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(3L);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.sendMessage(31L, "Tin nhắn thứ tư"));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.getStatusCode());
+        verify(messageRepository, never()).save(any(ChatMessage.class));
+    }
+
+    @Test
+    void sellerCanApproveContactAndBuyerMayContinueMessaging() {
+        when(currentUserService.requireUser()).thenReturn(seller);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.save(conversation)).thenReturn(conversation);
+        when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L)).thenReturn(Optional.empty());
+        when(messageRepository.countUnreadByConversationAndUser(31L, seller.getId())).thenReturn(0L);
+
+        var response = chatService.approveSellerContact(31L);
+
+        assertTrue(conversation.isSellerContactApproved());
+        assertTrue(response.sellerContactApproved());
+    }
+
+    @Test
+    void onlySellerCanApproveContact() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.approveSellerContact(31L));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertFalse(conversation.isSellerContactApproved());
+    }
+
+    @Test
+    void callsRequireSellerContactApproval() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.requireSellerContactApproval(31L));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        conversation.approveSellerContact();
+        chatService.requireSellerContactApproval(31L);
+    }
+
+    @Test
+    void approvedBuyerCanSendMessagesAfterTheInitialLimit() {
+        conversation.approveSellerContact();
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 49L);
+            return saved;
+        });
+
+        var response = chatService.sendMessage(31L, "Tiếp tục trao đổi");
+
+        assertEquals("49", response.id());
     }
 
     @Test
@@ -347,7 +419,8 @@ class ChatServiceTest {
     @Test
     void persistsGpsCoordinatesAsARestrictedGoogleMapsLocation() {
         when(currentUserService.requireUser()).thenReturn(buyer);
-        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 46L);
@@ -370,7 +443,8 @@ class ChatServiceTest {
     @Test
     void persistsPinnedGoogleMapsPlacesWithoutSharingDeviceCoordinates() {
         when(currentUserService.requireUser()).thenReturn(buyer);
-        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 47L);
@@ -421,7 +495,7 @@ class ChatServiceTest {
     void doesNotAllowUsersOutsideTheConversationToReadOrSendMessages() {
         UserAccount outsider = user(13L, "Le An");
         when(currentUserService.requireUser()).thenReturn(outsider);
-        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,

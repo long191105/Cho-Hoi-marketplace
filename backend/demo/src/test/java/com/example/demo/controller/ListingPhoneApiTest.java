@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.example.demo.model.Listing;
+import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
@@ -41,6 +42,7 @@ class ListingPhoneApiTest {
     private static final String PHONE = "0912345678";
 
     private final ListingRepository listingRepository = mock(ListingRepository.class);
+    private final ChatConversationRepository chatConversationRepository = mock(ChatConversationRepository.class);
     private final CurrentUserService currentUserService = mock(CurrentUserService.class);
     private final UserAccount member = new UserAccount("Nguyen Long", "long@example.com", "hashed", null, UserRole.MEMBER);
 
@@ -70,7 +72,7 @@ class ListingPhoneApiTest {
         ListingService listingService = new ListingService(
                 listingRepository,
                 mock(CategoryRepository.class),
-                mock(ChatConversationRepository.class),
+                chatConversationRepository,
                 mock(ListingReportRepository.class),
                 mock(UserNotificationRepository.class),
                 currentUserService,
@@ -86,6 +88,36 @@ class ListingPhoneApiTest {
     void activeListingReturnsContactPhone() throws Exception {
         listing.changeStatus(ListingStatus.ACTIVE, null);
         when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+
+        mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value(PHONE));
+    }
+
+    @Test
+    void buyerCannotRevealPhoneUntilSellerApprovesContact() throws Exception {
+        UserAccount buyer = new UserAccount("Buyer", "buyer@example.test", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(buyer, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        listing.changeStatus(ListingStatus.ACTIVE, null);
+        when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+        when(chatConversationRepository.findByUser1IdAndUser2Id(7L, 8L)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(not(containsString(PHONE))));
+    }
+
+    @Test
+    void buyerCanRevealPhoneAfterSellerApprovesContact() throws Exception {
+        UserAccount buyer = new UserAccount("Buyer", "buyer@example.test", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(buyer, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        listing.changeStatus(ListingStatus.ACTIVE, null);
+        when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+        ChatConversation conversation = new ChatConversation(listing, buyer, member);
+        conversation.approveSellerContact();
+        when(chatConversationRepository.findByUser1IdAndUser2Id(7L, 8L)).thenReturn(Optional.of(conversation));
 
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
                 .andExpect(status().isOk())

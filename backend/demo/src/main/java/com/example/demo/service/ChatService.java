@@ -114,7 +114,7 @@ public class ChatService {
     public ChatMessageResponse sendMessage(Long conversationId, String content) {
         UserAccount sender = currentUserService.requireUser();
         String normalizedContent = validateContent(content == null ? "" : content.trim());
-        ChatConversation conversation = requireParticipant(conversationId, sender);
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
         ChatMessage message = messageRepository.save(new ChatMessage(
                 conversation,
                 sender,
@@ -143,7 +143,7 @@ public class ChatService {
                 || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tọa độ vị trí không hợp lệ.");
         }
-        ChatConversation conversation = requireParticipant(conversationId, sender);
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
         ChatMessage message = messageRepository.save(new ChatMessage(
                 conversation,
                 sender,
@@ -172,7 +172,7 @@ public class ChatService {
         String normalizedContent = content == null || content.isBlank()
                 ? (mediaType == ChatMessageType.IMAGE ? "Đã gửi ảnh" : "Đã gửi video")
                 : validateContent(content.trim());
-        ChatConversation conversation = requireParticipant(conversationId, sender);
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
         ChatMessage message = messageRepository.save(new ChatMessage(
                 conversation,
                 sender,
@@ -195,6 +195,45 @@ public class ChatService {
         return conversation.getBuyer().getId().equals(sender.getId())
                 ? conversation.getSeller()
                 : conversation.getBuyer();
+    }
+
+    @Transactional
+    public ChatConversationResponse approveSellerContact(Long conversationId) {
+        UserAccount seller = currentUserService.requireUser();
+        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện."));
+        if (!conversation.getSeller().getId().equals(seller.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ người bán mới có thể xác nhận yêu cầu liên hệ.");
+        }
+        conversation.approveSellerContact();
+        conversationRepository.save(conversation);
+        return toResponse(conversation, seller, false);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireSellerContactApproval(Long conversationId) {
+        UserAccount user = currentUserService.requireUser();
+        ChatConversation conversation = requireParticipant(conversationId, user);
+        if (!conversation.isSellerContactApproved()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Người bán chưa xác nhận yêu cầu liên hệ.");
+        }
+    }
+
+    private ChatConversation requireParticipantForMessage(Long conversationId, UserAccount user) {
+        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện."));
+        if (!conversation.getBuyer().getId().equals(user.getId())
+                && !conversation.getSeller().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện.");
+        }
+        if (conversation.getBuyer().getId().equals(user.getId())
+                && !conversation.isSellerContactApproved()
+                && messageRepository.countByConversationIdAndSenderId(conversationId, user.getId()) >= 3) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Bạn đã gửi tối đa 3 tin nhắn. Hãy đợi người bán xác nhận muốn liên hệ.");
+        }
+        return conversation;
     }
 
     @Transactional
@@ -491,6 +530,7 @@ public class ChatService {
                 conversation.getUpdatedAt(),
                 unreadCount,
                 listing.getSeller().getId().equals(currentUser.getId()),
+                conversation.isSellerContactApproved(),
                 saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId()),
                 listing.getStatus() == ListingStatus.SOLD);
     }
