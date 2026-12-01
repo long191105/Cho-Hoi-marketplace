@@ -52,7 +52,7 @@ export function ProfilePage({ listings, onOpen, onToggleSaved, onRequireAuth, on
       }
     }
     void refreshReviews()
-    const timer = window.setInterval(() => { void refreshReviews() }, 30_000)
+    const timer = window.setInterval(() => { void refreshReviews() }, 5_000)
     return () => {
       active = false
       window.clearInterval(timer)

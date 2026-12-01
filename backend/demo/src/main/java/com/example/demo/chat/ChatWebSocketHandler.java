@@ -60,6 +60,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         this.objectMapper = objectMapper;
     }
 
+    public void broadcastSaleConfirmed(Long conversationId) {
+        Set<Long> participants = chatService.getParticipantIds(conversationId);
+        broadcast(participants, Map.of(
+                "type", "sale-confirmed",
+                "conversationId", conversationId.toString()));
+    }
+
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         if (message.getPayload().length() > MAX_PAYLOAD_LENGTH) {

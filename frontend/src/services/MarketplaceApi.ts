@@ -165,6 +165,7 @@ export interface ChatReviewStatus {
   ownReviewSubmitted: boolean
   ownReview: ChatReview | null
   publishedReviews: ChatReview[]
+  reviewDeadline: string | null
 }
 
 export interface ChatMessage {
@@ -192,6 +193,7 @@ export type ChatSocketEvent =
   | { type: 'presence'; userId: string; online: boolean; lastActiveAt: string | null }
   | { type: 'message'; message: ChatMessage }
   | { type: 'contact-approved'; conversationId: string }
+  | { type: 'sale-confirmed'; conversationId: string }
   | { type: 'call-invite'; conversationId: string; senderId: string; callType: CallType }
   | { type: 'call-contacting' | 'call-ringing'; conversationId: string; senderId: string }
   | { type: 'call-accept' | 'call-decline' | 'call-end'; conversationId: string; senderId: string }
@@ -606,6 +608,7 @@ export class MarketplaceApi {
             && (payload.lastActiveAt === null || typeof payload.lastActiveAt === 'string'))
           || (payload.type === 'message' && payload.message?.conversationId && payload.message.id)
           || (payload.type === 'contact-approved' && typeof payload.conversationId === 'string')
+          || (payload.type === 'sale-confirmed' && typeof payload.conversationId === 'string')
           || (isCallSocketEvent(payload) && payload.conversationId
             && (payload.type === 'call-error' ? payload.message : payload.senderId))) {
           onEvent(payload)
