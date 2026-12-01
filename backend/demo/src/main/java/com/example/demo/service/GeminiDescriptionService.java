@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
+import com.google.genai.errors.ApiException;
 import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
@@ -23,7 +24,7 @@ import com.example.demo.dto.GenerateDescriptionRequest;
 public class GeminiDescriptionService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GeminiDescriptionService.class);
-    private static final String MODEL = "gemini-2.5-flash";
+    private static final String MODEL = "gemini-3.5-flash-lite";
     private static final String SYSTEM_INSTRUCTION = """
             Bạn là chuyên gia viết nội dung quảng cáo cho các trang thương mại điện tử và rao vặt.
             Hãy viết mô tả chi tiết hấp dẫn, chuyên nghiệp bằng tiếng Việt, giọng lịch sự và đáng tin cậy,
@@ -75,7 +76,15 @@ public class GeminiDescriptionService {
         } catch (ResponseStatusException exception) {
             throw exception;
         } catch (RuntimeException exception) {
-            LOGGER.error("Gemini description generation failed: {}", exception.getClass().getSimpleName());
+            if (exception instanceof ApiException apiException) {
+                LOGGER.error(
+                        "Gemini description generation failed: {} (HTTP {}, status {})",
+                        exception.getClass().getSimpleName(),
+                        apiException.code(),
+                        apiException.status());
+            } else {
+                LOGGER.error("Gemini description generation failed: {}", exception.getClass().getSimpleName());
+            }
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Không thể tạo mô tả lúc này. Vui lòng thử lại sau.");

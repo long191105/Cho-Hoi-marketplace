@@ -47,7 +47,7 @@ Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với 
 
 ## Tạo mô tả tin đăng bằng AI
 
-Đặt `GEMINI_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và dùng model `gemini-2.5-flash`. Nếu chưa cấu hình khóa, endpoint trả lỗi cấu hình dịch vụ; các tính năng khác vẫn hoạt động.
+Đặt `GEMINI_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và dùng model `gemini-3.5-flash-lite`. Nếu chưa cấu hình khóa, endpoint trả lỗi cấu hình dịch vụ; các tính năng khác vẫn hoạt động.
 
 ## Chạy backend
 
