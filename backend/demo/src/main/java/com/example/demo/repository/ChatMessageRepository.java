@@ -19,6 +19,8 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     long countByConversationId(Long conversationId);
 
+    long countByConversationIdAndSenderId(Long conversationId, Long senderId);
+
     @Query("""
             select count(message) > 0
             from ChatMessage message

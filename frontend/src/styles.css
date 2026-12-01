@@ -284,6 +284,15 @@ img { display: block; max-width: 100%; }
 }
 .mobile-bottom-nav { display: none; }
 .toast-message { position: fixed; top: 150px; right: 26px; z-index: 50; display: flex; max-width: min(400px, calc(100vw - 32px)); align-items: center; gap: 16px; padding: 13px 16px; border: 1px solid #dfe9d9; border-radius: 6px; background: #f4f8ef; box-shadow: 0 12px 34px rgb(34 43 29 / 12%); color: #355b42; font-size: 14px; }
+.chat-message-toast { position: fixed; top: 86px; right: 24px; z-index: 90; display: flex; width: min(380px, calc(100vw - 32px)); align-items: flex-start; gap: 12px; padding: 13px 14px; border: 1px solid #dfe9d9; border-radius: 9px; background: #fffefa; box-shadow: 0 12px 34px rgb(34 43 29 / 18%); color: #355b42; animation: chat-toast-in 220ms ease-out both; }
+.chat-message-toast-leaving { animation: chat-toast-out 280ms ease-in both; }
+.chat-message-toast-open { display: grid; min-width: 0; flex: 1; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.chat-message-toast-open strong { font-size: 13px; }
+.chat-message-toast-open span { overflow: hidden; color: #687365; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.chat-message-toast-close { padding: 0 2px; border: 0; background: transparent; color: #788879; font-size: 21px; line-height: 1; cursor: pointer; }
+@keyframes chat-toast-in { from { opacity: 0; transform: translate3d(0, -9px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes chat-toast-out { to { opacity: 0; transform: translate3d(0, -7px, 0); } }
+@media (prefers-reduced-motion: reduce) { .chat-message-toast, .chat-message-toast-leaving { animation: none; } }
 .app-dialog-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 18px; background: rgb(24 30 25 / 48%); backdrop-filter: blur(2px); animation: app-dialog-backdrop-in 140ms ease-out; }
 .app-dialog { display: grid; width: min(100%, 440px); grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; padding: 21px; border: 1px solid #e8ebe4; border-radius: 12px; background: #fffefa; box-shadow: 0 24px 70px rgb(16 24 17 / 27%); animation: app-dialog-panel-in 160ms ease-out; }
 .app-dialog-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 10px; background: #edf4e9; color: #4b7049; }
@@ -928,6 +937,11 @@ img { display: block; max-width: 100%; }
 .chat-header-actions button { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 50%; color: #9948d8; cursor: pointer; }
 .chat-header-actions button:hover:not(:disabled) { background: #f5eefb; color: #7632b5; }
 .chat-header-actions button:disabled { cursor: wait; opacity: .55; }
+.chat-contact-approval { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 14px 0; padding: 10px 12px; border: 1px solid #d6e3d1; border-radius: 4px; background: #f3f7ef; }
+.chat-contact-approval > div { display: grid; gap: 4px; }
+.chat-contact-approval strong { color: #535944; font-size: 11px; }
+.chat-contact-approval small { color: #828578; font-size: 10px; line-height: 1.5; }
+.chat-contact-approval .button-primary { min-height: 34px; flex: 0 0 auto; padding: 0 11px; font-size: 10px; }
 .chat-product-card { position: sticky; top: 0; z-index: 2; display: flex; flex: 0 0 auto; align-items: center; gap: 9px; margin: 12px 14px 0; padding: 8px; border: 1px solid #edeee7; border-radius: 4px; background: #fcfcf8; text-align: left; animation: chat-product-context-change .2s ease-out; transition: background-color .18s ease, border-color .18s ease; }
 @keyframes chat-product-context-change { from { opacity: .65; transform: translateY(-2px); } to { opacity: 1; transform: translateY(0); } }
 .chat-product-card:hover { border-color: #c8d3bf; }
@@ -1804,6 +1818,8 @@ img { display: block; max-width: 100%; }
   .chat-header { height: 48px; padding: 0 10px; }
   .chat-header-actions { gap: 4px; }
   .chat-header-actions button { width: 28px; height: 28px; }
+  .chat-contact-approval { align-items: flex-start; flex-direction: column; margin: 7px 9px 0; }
+  .chat-contact-approval .button-primary { min-height: 36px; }
   .chat-back { display: grid; place-items: center; }
   .chat-product-card { margin: 9px; }
   .chat-sale-confirm { align-items: flex-start; flex-direction: column; margin: 7px 9px 0; }

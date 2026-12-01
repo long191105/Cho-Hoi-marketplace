@@ -4,10 +4,12 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.demo.model.ChatConversation;
+import jakarta.persistence.LockModeType;
 
 public interface ChatConversationRepository extends JpaRepository<ChatConversation, Long> {
 
@@ -16,6 +18,10 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
     List<ChatConversation> findAllByListingId(Long listingId);
 
     Optional<ChatConversation> findByUser1IdAndUser2Id(Long user1Id, Long user2Id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select conversation from ChatConversation conversation where conversation.id = :id")
+    Optional<ChatConversation> findByIdForUpdate(@Param("id") Long id);
 
     @Query("""
             select count(sale) > 0

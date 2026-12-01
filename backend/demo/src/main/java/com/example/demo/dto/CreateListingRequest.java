@@ -17,7 +17,7 @@ public record CreateListingRequest(
         @NotNull @DecimalMin(value = "0.00") BigDecimal price,
         @NotNull ListingCondition condition,
         @NotBlank @Size(max = 160) String location,
-        @NotBlank @Pattern(regexp = "^[0-9]{10,11}$", message = "Số điện thoại cần có 10 hoặc 11 chữ số") String contactPhone,
+        @Pattern(regexp = "^$|^[0-9]{10,11}$", message = "Số điện thoại cần có 10 hoặc 11 chữ số") String contactPhone,
         @NotBlank String image,
         @Size(max = 10) List<@NotBlank String> images,
         @NotBlank @Size(min = 20, max = 2000) String description,

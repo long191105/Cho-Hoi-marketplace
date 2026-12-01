@@ -87,7 +87,7 @@ export function ListingDetailPreview({
             <span className="seller-card-eyebrow">NGƯỜI BÁN</span>
             <div className="seller-profile-link"><span className="avatar avatar-seller">{sellerInitials || 'BN'}</span><span><strong>{sellerName || 'Người bán'}</strong><small>Thành viên Chợ Hời</small></span></div>
             <div className="seller-stats"><span>Thông tin liên hệ chỉ hiển thị với thành viên đã đăng nhập.</span></div>
-            <div className="contact-phone preview-contact-phone"><Phone size={18} /><span><small>Số điện thoại bạn cung cấp</small><strong>{phone || 'Chưa nhập số điện thoại'}</strong></span></div>
+            <div className="contact-phone preview-contact-phone"><Phone size={18} /><span><small>Số điện thoại bạn cung cấp</small><strong>{phone || 'Không chia sẻ số điện thoại'}</strong></span></div>
             <div className="contact-chat preview-action"><MessageCircle size={18} /> Chat với người bán</div>
             <div className="detail-save preview-action"><Heart size={17} /> Lưu tin này</div>
             <p className="preview-contact-note">Các nút liên hệ đang ở chế độ xem trước.</p>

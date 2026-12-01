@@ -114,6 +114,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     private void handleAuthenticatedMessage(WebSocketSession session, JsonNode request) throws IOException {
         String type = request.path("type").asString("");
+        if ("contact-approve".equals(type)) {
+            handleContactApproval(session, request);
+            return;
+        }
         if (CALL_EVENT_TYPES.contains(type)) {
             handleCallSignal(session, request, type);
             return;
@@ -155,9 +159,25 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    private void handleContactApproval(WebSocketSession session, JsonNode request) throws IOException {
+        long conversationId = request.path("conversationId").asLong(0);
+        try {
+            var conversation = chatService.approveSellerContact(conversationId);
+            Set<Long> participants = chatService.getParticipantIds(conversationId);
+            broadcast(participants, Map.of(
+                    "type", "contact-approved",
+                    "conversationId", conversation.id()));
+        } catch (ResponseStatusException exception) {
+            sendError(session, exception.getReason() == null
+                    ? "Không thể xác nhận yêu cầu liên hệ."
+                    : exception.getReason());
+        }
+    }
+
     private void handleCallSignal(WebSocketSession session, JsonNode request, String type) throws IOException {
         long conversationId = request.path("conversationId").asLong(0);
         try {
+            chatService.requireSellerContactApproval(conversationId);
             Set<Long> participants = chatService.getParticipantIds(conversationId);
             Long senderId = (Long) session.getAttributes().get(USER_ID_ATTRIBUTE);
             if (senderId == null) {

@@ -276,7 +276,7 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
       setErrorMessage('Vui lòng nhập mức giá hợp lệ.')
       return
     }
-    if (!/^\d{10,11}$/.test(phone.replace(/\D/g, ''))) {
+      if (phone.trim() && !/^\d{10,11}$/.test(phone.replace(/\D/g, ''))) {
       setErrorMessage('Số điện thoại cần có 10 hoặc 11 chữ số.')
       return
     }
@@ -383,7 +383,7 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
             <div className="form-grid form-grid-two">
               <SellDropdown id="listing-province" label="Tỉnh / thành phố" value={location} options={locations.filter((item) => item !== 'Toàn quốc').map((item) => ({ value: item, label: item }))} required onChange={(value) => { setLocation(value); setProvinceCode(''); setWards([]); setWardCode(''); setLocationError(''); setIsLoadingWards(true) }} />
               <SellDropdown id="listing-ward" label="Phường / xã" value={wardCode} options={wards.map((ward) => ({ value: String(ward.code), label: ward.name }))} placeholder={isLoadingWards ? 'Đang tải phường/xã...' : 'Chọn phường/xã'} disabled={isLoadingWards || wards.length === 0} required onChange={setWardCode} />
-              <label>Số điện thoại liên hệ <input required inputMode="tel" maxLength={50} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="09xx xxx xxx" /><small>Nhập số điện thoại có thể liên hệ, gồm 10–11 chữ số.</small></label>
+              <label>Số điện thoại liên hệ (không bắt buộc) <input inputMode="tel" maxLength={50} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Có thể bỏ trống để bảo mật thông tin" /><small>Bạn có thể không cung cấp số điện thoại; hãy trao đổi qua chat.</small></label>
             </div>
             <label className="form-full-label">Địa chỉ chi tiết (không bắt buộc) <textarea rows={2} maxLength={maxDetailAddressLength} value={detailAddress} onChange={(event) => setDetailAddress(event.target.value)} placeholder="Tên đường, khu dân cư, tòa nhà..." /><small>Nhập tên đường, khu dân cư hoặc tòa nhà; phường/xã và tỉnh/thành đã được chọn riêng. Có thể bỏ trống.</small></label>
             {locationError && <p className="form-error" role="alert">{locationError}<button type="button" onClick={() => { setLocationError(''); setIsLoadingWards(true); setWardLoadAttempt((attempt) => attempt + 1) }}>Thử tải lại</button></p>}
