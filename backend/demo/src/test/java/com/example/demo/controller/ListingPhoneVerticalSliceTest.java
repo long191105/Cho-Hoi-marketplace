@@ -122,7 +122,7 @@ class ListingPhoneVerticalSliceTest {
 
         listing = new Listing(
                 "Máy ảnh film Canon AE-1",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(3_900_000),
                 ListingCondition.USED,
                 "Quận 3, TP. Hồ Chí Minh",

@@ -13,9 +13,9 @@
     "semantic_hash": "ab50dd89da7da2346b28003352eeeeeb"
   },
   "backend/demo/pom.xml": {
-    "mtime": 1795970696.732174,
-    "seen": 1795970876.5334568,
-    "ast_hash": "7f55ea37008416b3693a69bec0528277",
+    "mtime": 1796136955.8278883,
+    "seen": 1796137410.646042,
+    "ast_hash": "a5caafb86796d1b16cd70f2ba98e1db4",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/DemoApplication.java": {
@@ -25,9 +25,9 @@
     "semantic_hash": "6b113552244c5d50de164d18f0a51a7d"
   },
   "backend/demo/src/main/java/com/example/demo/chat/ChatWebSocketHandler.java": {
-    "mtime": 1795861611.588648,
-    "seen": 1795970114.0303388,
-    "ast_hash": "0387b8aa17fb1657c3322b94f62faa17",
+    "mtime": 1796130470.3614361,
+    "seen": 1796137410.646042,
+    "ast_hash": "265dd36fa8206c4063370362d8a4f017",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/config/CategoryInitializer.java": {
@@ -133,10 +133,10 @@
     "semantic_hash": "47bcedacfc17f21f7cb104722d85577c"
   },
   "backend/demo/src/main/java/com/example/demo/dto/ChatConversationResponse.java": {
-    "mtime": 1795589967.3661718,
-    "seen": 1795602377.6651897,
-    "ast_hash": "e13844b20988aa831d47f41b6c19a233",
-    "semantic_hash": "e13844b20988aa831d47f41b6c19a233"
+    "mtime": 1796130470.308431,
+    "seen": 1796137410.6480422,
+    "ast_hash": "5970d45141135452b2f1bdc368354be2",
+    "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/dto/ChatMessageResponse.java": {
     "mtime": 1795944217.2528574,
@@ -163,10 +163,10 @@
     "semantic_hash": "b972013f63ab25e8385dd8894edec312"
   },
   "backend/demo/src/main/java/com/example/demo/dto/CreateListingRequest.java": {
-    "mtime": 1795589938.547011,
-    "seen": 1795602377.6651897,
-    "ast_hash": "8ee389825e608e06370106b4c0389dd3",
-    "semantic_hash": "8ee389825e608e06370106b4c0389dd3"
+    "mtime": 1796130470.3199525,
+    "seen": 1796137410.6480422,
+    "ast_hash": "6d7468acece602bc2724186b576d75a7",
+    "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/dto/EmailRequest.java": {
     "mtime": 1794377621.484686,
@@ -271,9 +271,9 @@
     "semantic_hash": "4b6b7a29e5f65fda5763afcc202671da"
   },
   "backend/demo/src/main/java/com/example/demo/model/ChatConversation.java": {
-    "mtime": 1795944199.9492745,
-    "seen": 1795970114.0303388,
-    "ast_hash": "f90780cf9cbc28cd355fe5f6f3ef6112",
+    "mtime": 1796132938.4291837,
+    "seen": 1796137410.6510437,
+    "ast_hash": "97f8e1ac6582278a7db8a411233f67d5",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/model/ChatMessage.java": {
@@ -301,9 +301,9 @@
     "semantic_hash": "18026577775ca7a858924fea9e700aa1"
   },
   "backend/demo/src/main/java/com/example/demo/model/Listing.java": {
-    "mtime": 1795800097.3634317,
-    "seen": 1795970114.0303388,
-    "ast_hash": "9e5b8738fe48bb7791ca748ae1a83614",
+    "mtime": 1796132205.0597472,
+    "seen": 1796137410.6520443,
+    "ast_hash": "5cd99534640f1a9f52cf1c4d6961cc56",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/model/ListingCondition.java": {
@@ -367,21 +367,21 @@
     "semantic_hash": "7c58252cca1741dc8fd5daf7cf51dcf3"
   },
   "backend/demo/src/main/java/com/example/demo/repository/CategoryRepository.java": {
-    "mtime": 1793777823.7068076,
-    "seen": 1795602377.6651897,
-    "ast_hash": "bc708d99fabd26a439f1227e2da2b89c",
-    "semantic_hash": "bc708d99fabd26a439f1227e2da2b89c"
+    "mtime": 1796132205.074749,
+    "seen": 1796137410.6551318,
+    "ast_hash": "c6dcca9df5f1acaaf40d84e47e9cb8dd",
+    "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/repository/ChatConversationRepository.java": {
-    "mtime": 1795944378.2480392,
-    "seen": 1795970114.0303388,
-    "ast_hash": "1b8c1a86a26aeef3b40015998d0bb3d4",
+    "mtime": 1796130470.2823088,
+    "seen": 1796137410.6551318,
+    "ast_hash": "38fee6dee463e669dfc996f4978618e7",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/repository/ChatMessageRepository.java": {
-    "mtime": 1795857583.5947208,
-    "seen": 1795970114.0303388,
-    "ast_hash": "f4e5aaee8580bc4cac8aaf06e05f131c",
+    "mtime": 1796130470.294622,
+    "seen": 1796137410.6551318,
+    "ast_hash": "3ecdbe3ab98d4337ce2b66de10eed8be",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/repository/ChatReviewRepository.java": {
@@ -481,9 +481,9 @@
     "semantic_hash": "e29edd46b7ac2d84e57e28dd32d599e2"
   },
   "backend/demo/src/main/java/com/example/demo/service/ChatService.java": {
-    "mtime": 1795974877.8853278,
-    "seen": 1795975324.889803,
-    "ast_hash": "ee83f4bbfcc0c274f9e58b5e54663882",
+    "mtime": 1796130470.3437893,
+    "seen": 1796137410.6601326,
+    "ast_hash": "9a2f6fc51b91f0fb0cc11c86fcedb3d0",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/CurrentUserService.java": {
@@ -511,9 +511,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/ListingService.java": {
-    "mtime": 1796032987.044855,
-    "seen": 1796033582.4832716,
-    "ast_hash": "4981fcbca4f560bbbcec0ecafa9e0955",
+    "mtime": 1796132235.9740155,
+    "seen": 1796137410.6611319,
+    "ast_hash": "f100e98b521697b898881adbd06c10fa",
     "semantic_hash": ""
   },
   "backend/demo/src/main/java/com/example/demo/service/UserNotificationService.java": {
@@ -529,9 +529,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneApiTest.java": {
-    "mtime": 1795800097.3704321,
-    "seen": 1795970114.0303388,
-    "ast_hash": "e0400e3ec45a076e26c0a8f0f8b1fdd7",
+    "mtime": 1796132236.0352588,
+    "seen": 1796137410.6611319,
+    "ast_hash": "de0a4c7574c8c626878470882b99c1ec",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/security/JwtServiceTest.java": {
@@ -553,9 +553,9 @@
     "semantic_hash": "1ed0649cace656757a0310ed83c44a13"
   },
   "backend/demo/src/test/java/com/example/demo/service/ChatServiceTest.java": {
-    "mtime": 1796030256.422676,
-    "seen": 1796030477.9973416,
-    "ast_hash": "122f28f457807948af63ee4a09772b06",
+    "mtime": 1796132236.0828753,
+    "seen": 1796137410.6641324,
+    "ast_hash": "6f35ca7b8653e584ccddba576c176499",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingDraftServiceTest.java": {
@@ -571,9 +571,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/ListingServiceTest.java": {
-    "mtime": 1796034082.354839,
-    "seen": 1796034099.4372082,
-    "ast_hash": "8f1acfeac09add20884b856233fab067",
+    "mtime": 1796132457.0637777,
+    "seen": 1796137410.6641324,
+    "ast_hash": "41072684d0aa17d0540e03270148118a",
     "semantic_hash": ""
   },
   "frontend/eslint.config.js": {
@@ -589,9 +589,9 @@
     "semantic_hash": ""
   },
   "frontend/src/App.tsx": {
-    "mtime": 1795944668.6288648,
-    "seen": 1795970114.0303388,
-    "ast_hash": "da3e852088346ce58bd3aa6df8d3b5a2",
+    "mtime": 1796136980.392404,
+    "seen": 1796137410.6651318,
+    "ast_hash": "7c8a250d5a0eccc255629af3672facfa",
     "semantic_hash": ""
   },
   "frontend/src/components/AppDialogContext.ts": {
@@ -619,9 +619,9 @@
     "semantic_hash": "e90da3f5be867da2ec69a9877fb4182c"
   },
   "frontend/src/components/ListingDetailPreview.tsx": {
-    "mtime": 1795664310.5669298,
-    "seen": 1795666179.265139,
-    "ast_hash": "456019c1f71108d6adfd7028cde197ba",
+    "mtime": 1796130488.0424726,
+    "seen": 1796137410.6651318,
+    "ast_hash": "b93da68187a2a2c76b0ad3734d2bf086",
     "semantic_hash": ""
   },
   "frontend/src/components/MarketplaceLayout.tsx": {
@@ -691,9 +691,9 @@
     "semantic_hash": "ad6b50cdb46fa6fc67945322683354b0"
   },
   "frontend/src/pages/InboxPage.tsx": {
-    "mtime": 1795944795.5588052,
-    "seen": 1795970114.0303388,
-    "ast_hash": "01f716eab0a1359897bec1cd7073efa3",
+    "mtime": 1796130781.4643345,
+    "seen": 1796137410.668134,
+    "ast_hash": "c0d751ab973211a35ad71dde6251ba61",
     "semantic_hash": ""
   },
   "frontend/src/pages/ListingDetailPage.tsx": {
@@ -727,9 +727,9 @@
     "semantic_hash": ""
   },
   "frontend/src/pages/SellPage.tsx": {
-    "mtime": 1795684765.906346,
-    "seen": 1795714888.9207098,
-    "ast_hash": "2ef4a763cb05b872736c62eff5c6f2f2",
+    "mtime": 1796136980.4244022,
+    "seen": 1796137410.6691322,
+    "ast_hash": "3d426456775e1212192002b08d72600f",
     "semantic_hash": ""
   },
   "frontend/src/services/CloudinaryUpload.ts": {
@@ -745,9 +745,9 @@
     "semantic_hash": ""
   },
   "frontend/src/services/MarketplaceApi.ts": {
-    "mtime": 1795944285.2325563,
-    "seen": 1795970114.0379462,
-    "ast_hash": "e3dc6796c791c06e8bf8686e39825f67",
+    "mtime": 1796136980.35684,
+    "seen": 1796137410.670134,
+    "ast_hash": "8f6a460e1e32bd506c209655fe414be1",
     "semantic_hash": ""
   },
   "frontend/src/services/MarketplaceService.ts": {
@@ -1621,9 +1621,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796030435.1787872,
-    "seen": 1796030478.00844,
-    "ast_hash": "f86a135ab1308a8ecb1ffd58f72c8cc4",
+    "mtime": 1796137200.9391055,
+    "seen": 1796137410.6941361,
+    "ast_hash": "e115628c399c57a148aca98ad8329587",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -2077,9 +2077,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserNotificationServiceTest.java": {
-    "mtime": 1796031189.174338,
-    "seen": 1796031212.4294639,
-    "ast_hash": "b0eab44272ff3e9f8f5060d746a18a68",
+    "mtime": 1796132236.1531396,
+    "seen": 1796137410.6641324,
+    "ast_hash": "c61f5b06915e4423c343bcb18cc3ce94",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/UserProfileServiceTest.java": {
@@ -2245,9 +2245,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/support/TestDataFactory.java": {
-    "mtime": 1795969851.2500415,
-    "seen": 1795970114.0303388,
-    "ast_hash": "4ca0b1b3c3bd46bce5ad968ae86f3e70",
+    "mtime": 1796132236.015278,
+    "seen": 1796137410.6651318,
+    "ast_hash": "1016dbdf2b36eb61e4647abd74ec4f23",
     "semantic_hash": ""
   },
   "frontend/src/components/ReportButton.tsx": {
@@ -2335,9 +2335,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/service/FavoriteServiceTest.java": {
-    "mtime": 1796030256.4181046,
-    "seen": 1796030477.9973416,
-    "ast_hash": "6f41e625872b4b4abeaf2396690d476c",
+    "mtime": 1796132236.1021223,
+    "seen": 1796137410.6641324,
+    "ast_hash": "54d405c5c9ee64c04ecf288088f6e3ca",
     "semantic_hash": ""
   },
   "docs/test-reports/02-idor.md": {
@@ -2353,9 +2353,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingLifecycleHttpTest.java": {
-    "mtime": 1796033959.9405482,
-    "seen": 1796034099.4362164,
-    "ast_hash": "32fee15de43683df7f58d499e85f6d51",
+    "mtime": 1796130657.9274173,
+    "seen": 1796137410.6611319,
+    "ast_hash": "0edc8655b93584435cb4fa0c6cb66902",
     "semantic_hash": ""
   },
   "docs/test-reports/03-vong-doi-tin.md": {
@@ -2371,9 +2371,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ContactDataExposureHttpTest.java": {
-    "mtime": 1796033959.9405482,
-    "seen": 1796034099.4362164,
-    "ast_hash": "dc3404550edf3d7c5f5370460c110179",
+    "mtime": 1796130914.5504854,
+    "seen": 1796137410.6611319,
+    "ast_hash": "ac848ed3d78b75b5f33fd48ea3f3cb9d",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneSecurityTest.java": {
@@ -2383,9 +2383,9 @@
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/demo/controller/ListingPhoneVerticalSliceTest.java": {
-    "mtime": 1796033959.9395485,
-    "seen": 1796034099.4362164,
-    "ast_hash": "c1d409473d78e502b4862a365cb82497",
+    "mtime": 1796132236.0584438,
+    "seen": 1796137410.662132,
+    "ast_hash": "296f4b978c320a3811599761c5224467",
     "semantic_hash": ""
   },
   "backend/demo/src/test/java/com/example/testfixture/ApiExceptionHandlerTestApplication.java": {
@@ -2446,6 +2446,24 @@
     "mtime": 1796026255.1440063,
     "seen": 1796026407.1281233,
     "ast_hash": "d4592ace79722eff742f29c347c2128d",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/main/java/com/example/demo/controller/GenerateDescriptionController.java": {
+    "mtime": 1796136956.0693862,
+    "seen": 1796137410.646042,
+    "ast_hash": "e3275ec827f48f23e851e0235e5f14a9",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/main/java/com/example/demo/dto/GenerateDescriptionRequest.java": {
+    "mtime": 1796136955.9781964,
+    "seen": 1796137410.6480422,
+    "ast_hash": "a6a7ae31ff2ac6f2aafb85a2afc8ed53",
+    "semantic_hash": ""
+  },
+  "backend/demo/src/main/java/com/example/demo/service/GeminiDescriptionService.java": {
+    "mtime": 1796137275.5760462,
+    "seen": 1796137410.6601326,
+    "ast_hash": "593ad562f08f8ce4ef4ab10eade39c54",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {

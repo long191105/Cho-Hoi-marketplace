@@ -23,7 +23,6 @@ import java.util.stream.Stream;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
-import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +50,7 @@ import com.example.demo.dto.CreateListingRequest;
 import com.example.demo.dto.ListingResponse;
 import com.example.demo.dto.PhoneResponse;
 import com.example.demo.model.ChatConversation;
+import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.Listing;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
@@ -109,7 +109,7 @@ class ListingServiceTest {
         ReflectionTestUtils.setField(seller, "id", 7L);
         pendingListing = new Listing(
                 "Máy ảnh film Canon AE-1",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(3_900_000),
                 ListingCondition.USED,
                 "Quận 3, TP. Hồ Chí Minh",
@@ -380,7 +380,8 @@ class ListingServiceTest {
     @Test
     void createListingPersistsCoverFirstImageGallery() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> {
             Listing saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 42L);
@@ -415,7 +416,8 @@ class ListingServiceTest {
     @Tag("TC-LST-010")
     void createGiveawayListingPersistsFreePriceAndGiveawayFlag() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> {
             Listing saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 43L);
@@ -447,7 +449,8 @@ class ListingServiceTest {
     @Tag("TC-LST-010")
     void giveawayListingCannotHaveACharge() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         CreateListingRequest request = new CreateListingRequest(
                 "Tặng máy ảnh film Canon",
                 "Điện tử",
@@ -472,7 +475,8 @@ class ListingServiceTest {
     @Test
     void createListingRejectsMoreThanTenImages() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         List<String> images = java.util.Collections.nCopies(11, "https://example.com/item.jpg");
         CreateListingRequest request = new CreateListingRequest(
                 "Máy ảnh film Canon AE-1",
@@ -582,7 +586,8 @@ class ListingServiceTest {
     @Tag("TC-LST-007")
     void createRejectsImageValuesThatAreNotHttpsUrls(String image) {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -596,7 +601,8 @@ class ListingServiceTest {
     @Tag("TC-LST-001")
     void newlyCreatedListingStartsPendingAndZeroPriceIsAllowedForRegularListing() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> {
             Listing saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 44L);
@@ -610,6 +616,7 @@ class ListingServiceTest {
         ArgumentCaptor<Listing> saved = ArgumentCaptor.forClass(Listing.class);
         verify(listingRepository).save(saved.capture());
         assertEquals(ListingStatus.PENDING, saved.getValue().getStatus());
+        assertEquals("Điện tử", saved.getValue().getCategory());
         verify(listingDraftService).deleteForSeller(7L);
     }
 
@@ -617,7 +624,7 @@ class ListingServiceTest {
     @Tag("TC-LST-008")
     void createRejectsUnknownCategoryWithoutSavingListing() {
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(false);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử")).thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class, () -> listingService.create(listingRequestWithPrice(BigDecimal.TEN)));
@@ -631,7 +638,8 @@ class ListingServiceTest {
     void serviceDoesNotApplyAnUpperPriceLimitBeyondTheDatabaseColumnPrecision() {
         BigDecimal aboveNumericPrecision = new BigDecimal("10000000000000.00");
         when(currentUserService.requireUser()).thenReturn(seller);
-        when(categoryRepository.existsByNameIgnoreCase("Điện tử")).thenReturn(true);
+        when(categoryRepository.findByNameIgnoreCaseAndActiveTrue("Điện tử"))
+                .thenReturn(Optional.of(TestDataFactory.category("Điện tử")));
         when(listingRepository.save(any(Listing.class))).thenAnswer(invocation -> {
             Listing saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 45L);
@@ -887,8 +895,7 @@ class ListingServiceTest {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static CriteriaBuilder invokeSpecification(Specification<Listing> specification) {
-        Root<Listing> root = (Root) Mockito.mock(Root.class);
-        when(root.get(anyString())).thenReturn(Mockito.mock(Path.class));
+        Root<Listing> root = (Root) Mockito.mock(Root.class, Answers.RETURNS_DEEP_STUBS);
         CriteriaQuery<?> query = Mockito.mock(CriteriaQuery.class);
         CriteriaBuilder builder = Mockito.mock(CriteriaBuilder.class, Answers.RETURNS_DEEP_STUBS);
         specification.toPredicate(root, query, builder);

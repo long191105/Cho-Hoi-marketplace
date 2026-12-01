@@ -100,12 +100,12 @@ public class ListingService {
                                                 root.get("description")),
                                         " "),
                                 criteriaBuilder.concat(
-                                        criteriaBuilder.concat(root.get("category"), " "),
+                                        criteriaBuilder.concat(root.get("category").get("name"), " "),
                                         root.get("location"))));
                 predicates.add(criteriaBuilder.like(searchableText, pattern));
             }
             if (normalizedCategory != null) {
-                predicates.add(criteriaBuilder.equal(root.get("category"), normalizedCategory));
+                predicates.add(criteriaBuilder.equal(root.get("category").get("name"), normalizedCategory));
             }
             if (normalizedLocation != null) {
                 predicates.add(criteriaBuilder.like(
@@ -190,9 +190,9 @@ public class ListingService {
     @Transactional
     public ListingResponse create(CreateListingRequest request) {
         UserAccount seller = currentUserService.requireUser();
-        if (!categoryRepository.existsByNameIgnoreCase(request.category().trim())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh mục không tồn tại hoặc đã bị tắt.");
-        }
+        var category = categoryRepository.findByNameIgnoreCaseAndActiveTrue(request.category().trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Danh mục không tồn tại hoặc đã bị tắt."));
         if (request.giveaway() && request.price().compareTo(BigDecimal.ZERO) != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tin tặng miễn phí phải có giá bằng 0.");
         }
@@ -210,7 +210,7 @@ public class ListingService {
         String initials = initials(seller.getFullName());
         Listing listing = new Listing(
                 request.title().trim(),
-                request.category().trim(),
+                category,
                 request.price(),
                 request.condition(),
                 request.location().trim(),

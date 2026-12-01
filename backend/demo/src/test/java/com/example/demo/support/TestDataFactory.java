@@ -39,11 +39,16 @@ public final class TestDataFactory {
     }
 
     public static Category category() {
-        return new Category("Test Category", "test-category");
+        return category("test-category");
+    }
+
+    public static Category category(String name) {
+        return new Category(name, "test-" + Integer.toUnsignedString(name.toLowerCase(java.util.Locale.ROOT).hashCode(), 36));
     }
 
     public static Listing listing(UserAccount seller) {
-        Listing listing = new Listing("Test listing", "test-category", BigDecimal.valueOf(100),
+        Listing listing = new Listing("Test listing", category(),
+                BigDecimal.valueOf(100),
                 ListingCondition.USED, "Test location", "0900000000", "https://example.invalid/image.png",
                 List.of("https://example.invalid/image.png"), "Test User", "TU", "Test description",
                 true, "", seller);

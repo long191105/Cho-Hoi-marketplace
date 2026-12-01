@@ -49,7 +49,7 @@ public class ChatConversation {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
-    @Column(name = "seller_contact_approved", nullable = false)
+    @Column(name = "seller_contact_approved", nullable = false, columnDefinition = "boolean not null default false")
     private boolean sellerContactApproved;
 
     protected ChatConversation() {

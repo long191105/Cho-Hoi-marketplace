@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import com.example.demo.model.Favorite;
 import com.example.demo.model.Listing;
+import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
@@ -41,7 +42,7 @@ class FavoriteServiceTest {
         service = new FavoriteService(favoriteRepository, listingService, currentUserService);
         userA = user(1L, "A");
         userB = user(2L, "B");
-        listingA = new Listing("A private favorite", "Other", java.math.BigDecimal.ONE, ListingCondition.USED,
+        listingA = new Listing("A private favorite", TestDataFactory.category("Other"), java.math.BigDecimal.ONE, ListingCondition.USED,
                 "Somewhere", null, "https://example.com/a.jpg", "A", "A", "", false, "", userA);
         ReflectionTestUtils.setField(listingA, "id", 11L);
         listingA.changeStatus(ListingStatus.ACTIVE, null);
