@@ -1936,7 +1936,7 @@ img { display: block; max-width: 100%; }
   .auth-form-card, .auth-form { min-width: 0; }
   .auth-form-container { width: min(100%, 460px); margin: 0 auto; padding-top: 0; }
   .auth-mobile-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-  .auth-mobile-heading .auth-brand { gap: 8px; margin: 0; }
+  .auth-mobile-heading .auth-brand { min-height: 44px; gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; text-align: left; }
   .auth-mobile-heading .auth-brand-icon { width: 33px; height: 33px; border-color: #e4eadc; }
   .auth-mobile-heading .auth-brand-logo { width: 33px; height: 33px; }
   .auth-mobile-heading .auth-wordmark { font-size: 28px; }
