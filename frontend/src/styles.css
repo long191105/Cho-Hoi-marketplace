@@ -1011,11 +1011,11 @@ img { display: block; max-width: 100%; }
 .message-date { align-self: center; margin: 2px 0 8px; color: #a0a59b; font-size: 10px; }
 .message-bubble { position: relative; max-width: min(75%, 360px); padding: 10px 12px 17px; border-radius: 3px 10px 10px 10px; color: #53604f; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
 .message-incoming { background: #f1f2eb; }
-.message-outgoing { align-self: flex-end; border-radius: 10px 3px 10px 10px; background: #eaf1e4; }
+.message-outgoing { margin-left: auto; border-radius: 10px 3px 10px 10px; background: #eaf1e4; }
 .message-bubble small { position: absolute; right: 8px; bottom: 3px; color: #a1a79a; font-size: 8px; }
 .message-bubble small span { color: #709268; }
 .call-history-card { display: grid; width: min(250px, 85%); gap: 10px; align-self: flex-start; padding: 11px; border: 1px solid #efe8d4; border-radius: 12px; background: #fffdf5; }
-.call-history-outgoing { align-self: flex-end; }
+.call-history-outgoing { margin-left: auto; }
 .call-history-details { display: flex; align-items: center; gap: 10px; }
 .call-history-icon { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #eceef1; color: #bd4444; }
 .call-history-icon-completed { background: #e8efe2; color: #5d8a4c; }
