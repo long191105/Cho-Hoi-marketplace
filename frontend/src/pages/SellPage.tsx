@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Info, Lightbulb, Megaphone, ShieldCheck, Star, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Info, Lightbulb, Megaphone, ShieldCheck, Sparkles, Star, X } from 'lucide-react'
 import { ListingDetailPreview } from '../components/ListingDetailPreview'
 import type { ListingData } from '../domain/Listing'
 import { locations, type CategoryOption } from '../data/categories'
 import { SellDropdown } from '../components/SellDropdown'
 import { getProvinceWards, type LocationOption } from '../services/AdministrativeLocationApi'
-import type { ListingFormDraft } from '../services/MarketplaceApi'
+import type { GenerateDescriptionRequest, ListingFormDraft } from '../services/MarketplaceApi'
 import { uploadImagesToCloudinary } from '../services/CloudinaryUpload'
 import { formatCurrencyAmount, handleCurrencyInputChange, normalizeCurrencyAmount } from '../utils/CurrencyInput'
 import { formatImageUrl } from '../services/ImageUrl'
@@ -17,6 +17,7 @@ interface SellPageProps {
   onSubmit: (data: Omit<ListingData, 'id' | 'status' | 'views' | 'postedAt'> & { contactPhone: string }) => Promise<void> | void
   onLoadDraft: () => Promise<ListingFormDraft | null>
   onSaveDraft: (draft: ListingFormDraft) => Promise<void>
+  onGenerateDescription: (data: GenerateDescriptionRequest) => Promise<string>
   sellerName: string
 }
 
@@ -33,12 +34,15 @@ const sellSteps = [
   { id: 4, title: 'Kiểm tra & hoàn tất', description: 'Xem trước tin đăng' },
 ]
 
-export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerName }: SellPageProps) {
+export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadDraft, onSaveDraft, onGenerateDescription, sellerName }: SellPageProps) {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('Điện tử')
   const [price, setPrice] = useState('')
   const [condition, setCondition] = useState<'NEW' | 'USED'>('USED')
   const [description, setDescription] = useState('')
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false)
+  const [descriptionGenerationError, setDescriptionGenerationError] = useState('')
+  const [descriptionGenerationStatus, setDescriptionGenerationStatus] = useState('')
   const [location, setLocation] = useState('TP. Hồ Chí Minh')
   const [provinceCode, setProvinceCode] = useState('')
   const [wardCode, setWardCode] = useState('')
@@ -312,6 +316,40 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
     }
   }
 
+  async function handleGenerateDescription() {
+    setDescriptionGenerationError('')
+    setDescriptionGenerationStatus('')
+    if (!title.trim()) {
+      setDescriptionGenerationError('Vui lòng nhập tiêu đề tin trước khi tạo mô tả.')
+      return
+    }
+
+    setIsGeneratingDescription(true)
+    try {
+      const generatedDescription = await onGenerateDescription({
+        title: title.trim(),
+        category,
+        price: giveaway ? 0 : price.trim() ? Number(price) : null,
+        location: previewLocation,
+        attributes: {
+          condition: condition === 'NEW' ? 'Mới' : 'Đã sử dụng',
+          listingType: giveaway ? 'Tặng miễn phí' : 'Bán',
+          negotiable: negotiable && !giveaway ? 'Có thể thương lượng' : 'Không thương lượng',
+        },
+      })
+      if (!generatedDescription.trim()) {
+        throw new Error('Gemini chưa trả về nội dung mô tả. Vui lòng thử lại.')
+      }
+      setDescription(generatedDescription.trim())
+      setDescriptionGenerationStatus('Mô tả đã được tạo. Hãy kiểm tra và chỉnh sửa trước khi đăng tin.')
+    } catch (error) {
+      console.error('Không thể tạo mô tả bằng AI.', error)
+      setDescriptionGenerationError(error instanceof Error ? error.message : 'Không thể tạo mô tả lúc này. Vui lòng thử lại.')
+    } finally {
+      setIsGeneratingDescription(false)
+    }
+  }
+
   return (
     <div className="sell-page">
       <div className="breadcrumbs"><button onClick={onCancel}><ArrowLeft size={14} /> Trang chủ</button><span>/</span><strong>Đăng tin</strong></div>
@@ -364,7 +402,20 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
                 <small className="upload-photo-count">{photos.length}/10 ảnh · Nhấn ảnh nhỏ để chọn ảnh bìa</small>
               </div>
             </div>
-            <label className="form-full-label">Mô tả chi tiết <textarea required minLength={20} maxLength={2000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Mô tả tình trạng, đặc điểm nổi bật và lý do bạn muốn nhượng lại..." /><small>Ghi tình trạng, đặc điểm, phụ kiện đi kèm và lưu ý cho người mua; tối thiểu 20 ký tự.</small></label>
+            <div className="sell-description-field">
+              <label className="form-full-label" htmlFor="listing-description">Mô tả chi tiết
+                <textarea id="listing-description" required minLength={20} maxLength={2000} rows={5} value={description} onChange={(event) => { setDescription(event.target.value); setDescriptionGenerationStatus('') }} placeholder="Mô tả tình trạng, đặc điểm nổi bật và lý do bạn muốn nhượng lại..." />
+              </label>
+              <div className="sell-description-actions">
+                <small>Ghi tình trạng, đặc điểm, phụ kiện đi kèm và lưu ý cho người mua; tối thiểu 20 ký tự.</small>
+                <button className="button-secondary ai-description-button" type="button" disabled={isLoadingDraft || isGeneratingDescription} aria-busy={isGeneratingDescription} onClick={() => void handleGenerateDescription()}>
+                  {isGeneratingDescription ? <span className="ai-description-spinner" aria-hidden="true" /> : <Sparkles size={15} />}
+                  {isGeneratingDescription ? 'Đang tạo mô tả...' : '🤖 Tự động tạo mô tả bằng AI'}
+                </button>
+              </div>
+              {descriptionGenerationStatus && <p className="ai-description-status" role="status">{descriptionGenerationStatus}</p>}
+              {descriptionGenerationError && <p className="form-error ai-description-error" role="alert">{descriptionGenerationError}</p>}
+            </div>
           </section>
           <section className="form-section sell-step-section" id="sell-step-2" data-sell-step="2">
             <div className="form-section-heading"><span className="form-step">2</span><div><h2>Chi tiết sản phẩm</h2><p>Thông tin rõ ràng giúp người mua dễ quyết định.</p></div></div>

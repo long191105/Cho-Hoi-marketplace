@@ -31,6 +31,10 @@ Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-aut
 
 Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_chat_canonical_user_columns.sql` phải được áp dụng để tạo và đồng bộ `chat_conversations.user_1_id`, `chat_conversations.user_2_id`. Nếu chạy Flyway, đặt `FLYWAY_ENABLED=true`; nếu không, áp dụng migration thủ công bằng công cụ PostgreSQL trước khi khởi động phiên bản mới.
 
+Migration `V27__add_seller_contact_approval.sql` cần được áp dụng để thêm `chat_conversations.seller_contact_approved`; migration này cũng giữ quyền liên hệ cho các hội thoại đã có tin nhắn. Flyway tắt mặc định, nên hãy chạy migration thủ công trên PostgreSQL trước khi triển khai tính năng chat mới.
+
+Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với `categories` bằng khóa ngoại, tự ánh xạ dữ liệu danh mục cũ và bỏ cột tên danh mục dư thừa. Cần áp dụng migration này trước khi chạy phiên bản mới; API vẫn trả danh mục dưới dạng tên như trước.
+
 ## Cấu hình xác minh email đăng ký
 
 Đăng ký chỉ nhận địa chỉ `@gmail.com`. Backend gửi mã OTP qua Brevo Transactional Email API (HTTPS); tài khoản chỉ được tạo sau khi mã được xác minh. Mỗi mã có hiệu lực 10 phút, tối đa 5 lần nhập sai và chờ 60 giây giữa các lần gửi lại.
@@ -38,6 +42,10 @@ Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_
 1. Tạo Brevo API key và xác minh địa chỉ người gửi trong Brevo.
 2. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_FROM_NAME` trong `.env` hoặc biến môi trường Render. Không commit API key.
 3. Khởi động lại/redeploy backend. Nếu Brevo chưa được cấu hình, đăng ký sẽ báo lỗi cấu hình gửi email; các API khác vẫn dùng được.
+
+## Tạo mô tả tin đăng bằng AI
+
+Đặt `GEMINI_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và dùng model `gemini-2.5-flash`. Nếu chưa cấu hình khóa, endpoint trả lỗi cấu hình dịch vụ; các tính năng khác vẫn hoạt động.
 
 ## Chạy backend
 

@@ -255,6 +255,14 @@ export interface ListingFormDraft {
   activeStep: number
 }
 
+export interface GenerateDescriptionRequest {
+  title: string
+  category: string
+  price: number | null
+  location: string
+  attributes: Record<string, string>
+}
+
 interface PageResponse<T> {
   content: T[]
   totalPages: number
@@ -409,6 +417,14 @@ export class MarketplaceApi {
       }),
     })
     return new Listing(response)
+  }
+
+  async generateDescription(data: GenerateDescriptionRequest): Promise<string> {
+    const response = await this.request<{ description: string }>('/generate-description', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+    return response.description
   }
 
   async getListingDraft(): Promise<ListingFormDraft | null> {

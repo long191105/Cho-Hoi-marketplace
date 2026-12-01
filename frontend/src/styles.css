@@ -754,6 +754,15 @@ img { display: block; max-width: 100%; }
 .sell-field-heading span { color: #818b80; font-size: 10px; font-weight: 400; }
 .sell-main .form-full-label { margin-top: 18px; }
 .sell-main .form-full-label textarea { height: auto; min-height: 88px; padding: 10px 11px; line-height: 1.55; resize: vertical; }
+.sell-description-field { display: grid; gap: 8px; margin-top: 18px; }
+.sell-description-field .form-full-label { margin-top: 0; }
+.sell-description-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sell-description-actions > small { color: #818b80; font-size: 10px; line-height: 1.5; }
+.ai-description-button { min-height: 35px; gap: 7px; color: #456b49; }
+.ai-description-button:disabled { cursor: wait; opacity: .7; }
+.ai-description-spinner { width: 14px; height: 14px; border: 2px solid #d5dfd1; border-top-color: #547a50; border-radius: 50%; animation: ai-description-spin .7s linear infinite; }
+.ai-description-status, .ai-description-error { margin: 0; }
+@keyframes ai-description-spin { to { transform: rotate(360deg); } }
 .sell-main .checkbox-label { gap: 8px; margin-top: 14px; color: #596657; font-size: 11px; }
 .listing-type-choice { display: flex; width: fit-content; gap: 4px; margin-bottom: 13px; padding: 4px; border: 1px solid #e3e7df; border-radius: 7px; background: #f7f8f5; }
 .listing-type-choice button { min-height: 32px; padding: 0 13px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: #747e70; font-size: 11px; font-weight: 650; }

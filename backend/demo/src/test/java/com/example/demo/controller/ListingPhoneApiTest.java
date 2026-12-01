@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.example.demo.model.Listing;
+import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
@@ -54,7 +55,7 @@ class ListingPhoneApiTest {
         ReflectionTestUtils.setField(member, "id", 7L);
         listing = new Listing(
                 "Máy ảnh film Canon AE-1",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(3_900_000),
                 ListingCondition.USED,
                 "Quận 3, TP. Hồ Chí Minh",

@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ChatMessage;
+import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ChatReview;
 import com.example.demo.model.Listing;
 import com.example.demo.model.ListingCondition;
@@ -93,7 +94,7 @@ class ChatServiceTest {
         seller = user(12L, "Tran Mai");
         listing = new Listing(
                 "Máy ảnh cần trao đổi",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(1200),
                 ListingCondition.USED,
                 "TP. Hồ Chí Minh",
@@ -173,7 +174,7 @@ class ChatServiceTest {
     void reusesTheSameConversationForAnotherListingBetweenTheSameUsers() {
         Listing secondListing = new Listing(
                 "Tai nghe",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(500),
                 ListingCondition.USED,
                 "TP. Hồ Chí Minh",
@@ -206,7 +207,7 @@ class ChatServiceTest {
     void inboxDefaultsToTheProductOfTheLastSentMessage() {
         Listing openedProduct = new Listing(
                 "Tai nghe",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(500),
                 ListingCondition.USED,
                 "TP. Hồ Chí Minh",

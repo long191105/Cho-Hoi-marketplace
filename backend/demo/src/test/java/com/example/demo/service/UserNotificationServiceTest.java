@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.example.demo.model.ChatConversation;
 import com.example.demo.model.Listing;
+import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
@@ -60,7 +61,7 @@ class UserNotificationServiceTest {
         ReflectionTestUtils.setField(seller, "id", 7L);
         listing = new Listing(
                 "Máy ảnh",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(1200),
                 ListingCondition.USED,
                 "TP. Hồ Chí Minh",

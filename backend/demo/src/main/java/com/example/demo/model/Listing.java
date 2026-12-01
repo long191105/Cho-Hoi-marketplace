@@ -31,8 +31,9 @@ public class Listing {
     @Column(nullable = false, length = 150)
     private String title;
 
-    @Column(nullable = false, length = 80)
-    private String category;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private Category category;
 
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
@@ -105,7 +106,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -123,7 +124,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -142,7 +143,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -184,6 +185,10 @@ public class Listing {
     }
 
     public String getCategory() {
+        return category.getName();
+    }
+
+    public Category getCategoryEntity() {
         return category;
     }
 
