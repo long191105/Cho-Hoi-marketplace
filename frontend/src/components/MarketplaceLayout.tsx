@@ -165,7 +165,7 @@ export function MarketplaceLayout({
           </button>
           <form className="header-search" onSubmit={(event) => { event.preventDefault(); onSearch() }}>
             <Search size={19} />
-            <input aria-label="Tìm tin rao" placeholder="Tìm sản phẩm..." value={query} onChange={(event) => onQueryChange(event.target.value)} />
+            <input aria-label="Tìm tin rao" placeholder="Tìm tin..." value={query} onChange={(event) => onQueryChange(event.target.value)} />
             <div className="location-picker" ref={locationPickerRef}>
               <button
                 className="location-picker-trigger"

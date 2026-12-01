@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { GoogleLogin } from '@react-oauth/google'
 
 interface GoogleAuthButtonProps {
@@ -6,8 +7,24 @@ interface GoogleAuthButtonProps {
 }
 
 export function GoogleAuthButton({ onAuthenticate, onError }: GoogleAuthButtonProps) {
+  const buttonRef = useRef<HTMLDivElement>(null)
+  const [buttonWidth, setButtonWidth] = useState(360)
+
+  useEffect(() => {
+    const container = buttonRef.current
+    if (!container) return
+
+    const observer = new ResizeObserver(() => {
+      const width = Math.floor(container.getBoundingClientRect().width)
+      if (width > 0) setButtonWidth((currentWidth) => currentWidth === width ? currentWidth : width)
+    })
+
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <div className="google-login-button">
+    <div className="google-login-button" ref={buttonRef}>
       <GoogleLogin
         onSuccess={(response) => {
           if (!response.credential) {
@@ -21,7 +38,7 @@ export function GoogleAuthButton({ onAuthenticate, onError }: GoogleAuthButtonPr
         theme="outline"
         shape="rectangular"
         size="large"
-        width="360"
+        width={buttonWidth}
       />
     </div>
   )
