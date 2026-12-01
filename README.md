@@ -29,6 +29,8 @@ Nhóm có thể dùng chung database PostgreSQL trên Neon khi chạy ứng dụ
 
 Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-auto=update`), nhưng không cập nhật các CHECK constraint đã tồn tại. Các thay đổi constraint cần chạy migration tương ứng trong `backend/demo/src/main/resources/db/migration`; Flyway hiện tắt mặc định (`FLYWAY_ENABLED=false`). Để bật đầy đủ luồng điều tra báo cáo vi phạm, cần áp dụng migration `V24__ensure_user_report_workflow_constraints.sql` vào database trước khi dùng các trạng thái điều tra. Vì database được chia sẻ, thay đổi schema có thể ảnh hưởng các thành viên khác; không dùng database này cho dữ liệu production.
 
+Connection pool Hikari chủ động tái tạo kết nối sau 4 phút và ping kết nối nhàn rỗi mỗi 2 phút để giảm lỗi kết nối PostgreSQL bị đóng khi idle. Có thể cấu hình qua `DB_MAX_LIFETIME_MS` và `DB_KEEPALIVE_TIME_MS`; thời gian keepalive phải nhỏ hơn max lifetime.
+
 Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_chat_canonical_user_columns.sql` phải được áp dụng để tạo và đồng bộ `chat_conversations.user_1_id`, `chat_conversations.user_2_id`. Nếu chạy Flyway, đặt `FLYWAY_ENABLED=true`; nếu không, áp dụng migration thủ công bằng công cụ PostgreSQL trước khi khởi động phiên bản mới.
 
 Migration `V27__add_seller_contact_approval.sql` cần được áp dụng để thêm `chat_conversations.seller_contact_approved`; migration này cũng giữ quyền liên hệ cho các hội thoại đã có tin nhắn. Flyway tắt mặc định, nên hãy chạy migration thủ công trên PostgreSQL trước khi triển khai tính năng chat mới.
