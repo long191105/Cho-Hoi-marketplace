@@ -584,10 +584,19 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
       ? 'Đang hoạt động'
       : formatLastActive(activePresence.lastActiveAt, presenceClock)
     : 'Đang cập nhật trạng thái...'
+  const initialProductKey = initialProduct
+    ? `${initialProduct.id}:${initialProduct.listingId}:${initialProduct.updatedAt}`
+    : null
+  const openedProductOverride = initialProductKey !== dismissedInitialProductKey ? initialProduct : null
+  const activeListingId = activeChat
+    ? openedProductOverride?.id === activeId
+      ? openedProductOverride.listingId
+      : activeChat.listingId
+    : null
   const messages = useMemo(() => messagesByConversation[activeId] ?? [], [activeId, messagesByConversation])
   const isLoadingMessages = Boolean(activeId && !loadedConversations[activeId])
   const buyerMessageCount = activeChat
-    ? messages.filter((item) => item.productId === activeChat.listingId
+    ? messages.filter((item) => item.productId === activeListingId
       && item.senderId === (activeChat.currentUserIsSeller ? activeChat.participantId : String(user.id))
       && (item.messageType === 'TEXT' || item.messageType === 'LOCATION' || item.messageType === 'IMAGE' || item.messageType === 'VIDEO')
       && !isCallHistoryMessage(item)).length
@@ -603,10 +612,6 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
   )
   const activeChatProductRef = useRef(activeChatProduct)
   activeChatProductRef.current = activeChatProduct
-  const initialProductKey = initialProduct
-    ? `${initialProduct.id}:${initialProduct.listingId}:${initialProduct.updatedAt}`
-    : null
-  const openedProductOverride = initialProductKey !== dismissedInitialProductKey ? initialProduct : null
   const headerProduct = displayedProduct ?? activeChatProduct
   const hasUnsentOpenedProduct = Boolean(
     activeChat
