@@ -102,7 +102,7 @@ class ListingPhoneApiTest {
         when(currentUserService.requireUser()).thenReturn(buyer);
         listing.changeStatus(ListingStatus.ACTIVE, null);
         when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
-        when(chatConversationRepository.findByUser1IdAndUser2Id(7L, 8L)).thenReturn(Optional.empty());
+        when(chatConversationRepository.findByBuyerIdAndListingId(8L, LISTING_ID)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
                 .andExpect(status().isForbidden())
@@ -118,7 +118,7 @@ class ListingPhoneApiTest {
         when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
         ChatConversation conversation = new ChatConversation(listing, buyer, member);
         conversation.approveSellerContact();
-        when(chatConversationRepository.findByUser1IdAndUser2Id(7L, 8L)).thenReturn(Optional.of(conversation));
+        when(chatConversationRepository.findByBuyerIdAndListingId(8L, LISTING_ID)).thenReturn(Optional.of(conversation));
 
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
                 .andExpect(status().isOk())

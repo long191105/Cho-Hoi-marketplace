@@ -153,10 +153,7 @@ public class ListingService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng."));
         Long sellerId = listing.getSeller().getId();
         if (!sellerId.equals(currentUser.getId())) {
-            Long firstUserId = Math.min(currentUser.getId(), sellerId);
-            Long secondUserId = Math.max(currentUser.getId(), sellerId);
-            boolean approved = chatConversationRepository.findByUser1IdAndUser2Id(firstUserId, secondUserId)
-                    .filter(conversation -> conversation.getSeller().getId().equals(sellerId))
+            boolean approved = chatConversationRepository.findByBuyerIdAndListingId(currentUser.getId(), listing.getId())
                     .map(com.example.demo.model.ChatConversation::isSellerContactApproved)
                     .orElse(false);
             if (!approved) {

@@ -116,10 +116,10 @@ class ChatServiceTest {
     }
 
     @Test
-    void opensConversationByCanonicalUserPair() {
+    void opensConversationForBuyerAndListing() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(listingRepository.findById(22L)).thenReturn(Optional.of(listing));
-        when(conversationRepository.findByUser1IdAndUser2Id(11L, 12L)).thenReturn(Optional.empty());
+        when(conversationRepository.findByBuyerIdAndListingId(11L, 22L)).thenReturn(Optional.empty());
         when(conversationRepository.save(any(ChatConversation.class))).thenAnswer(invocation -> {
             ChatConversation saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 31L);
@@ -174,7 +174,7 @@ class ChatServiceTest {
     }
 
     @Test
-    void reusesTheSameConversationForAnotherListingBetweenTheSameUsers() {
+    void opensASeparateConversationForAnotherListingBetweenTheSameUsers() {
         Listing secondListing = new Listing(
                 "Tai nghe",
                 TestDataFactory.category("Điện tử"),
@@ -191,19 +191,50 @@ class ChatServiceTest {
                 seller);
         secondListing.changeStatus(ListingStatus.ACTIVE, null);
         ReflectionTestUtils.setField(secondListing, "id", 23L);
+        ChatConversation secondConversation = new ChatConversation(secondListing, buyer, seller);
+        ReflectionTestUtils.setField(secondConversation, "id", 32L);
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(listingRepository.findById(23L)).thenReturn(Optional.of(secondListing));
-        when(conversationRepository.findByUser1IdAndUser2Id(11L, 12L)).thenReturn(Optional.of(conversation));
-        when(conversationRepository.save(conversation)).thenReturn(conversation);
-        when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L)).thenReturn(Optional.empty());
-        when(messageRepository.countUnreadByConversationAndUser(31L, 11L)).thenReturn(0L);
+        when(conversationRepository.findByBuyerIdAndListingId(11L, 23L)).thenReturn(Optional.empty());
+        when(conversationRepository.save(any(ChatConversation.class))).thenReturn(secondConversation);
+        when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(32L)).thenReturn(Optional.empty());
+        when(messageRepository.countUnreadByConversationAndUser(32L, 11L)).thenReturn(0L);
 
         var response = chatService.openForListing(23L);
 
-        assertEquals("31", response.id());
+        assertEquals("32", response.id());
         assertEquals("23", response.listingId());
-        assertEquals(secondListing, conversation.getListing());
-        verify(conversationRepository).save(conversation);
+        assertEquals(listing, conversation.getListing());
+        verify(conversationRepository).save(any(ChatConversation.class));
+
+        when(conversationRepository.findByIdForUpdate(32L)).thenReturn(Optional.of(secondConversation));
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                32L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(0L);
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 46L);
+            return saved;
+        });
+
+        var message = chatService.sendMessage(32L, "Trao đổi về tai nghe");
+
+        assertEquals("46", message.id());
+        verify(messageRepository).countByConversationIdAndSenderIdAndMessageTypeIn(
+                32L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO));
+        verify(messageRepository, never()).countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO));
     }
 
     @Test
@@ -224,12 +255,13 @@ class ChatServiceTest {
                 seller);
         openedProduct.changeStatus(ListingStatus.ACTIVE, null);
         ReflectionTestUtils.setField(openedProduct, "id", 23L);
-        conversation.setListing(openedProduct);
-        ChatMessage latestMessage = new ChatMessage(conversation, seller, "Tin nhắn về máy ảnh");
+        ChatConversation inboxConversation = new ChatConversation(openedProduct, buyer, seller);
+        ReflectionTestUtils.setField(inboxConversation, "id", 31L);
+        ChatMessage latestMessage = new ChatMessage(inboxConversation, seller, "Tin nhắn về máy ảnh");
         ReflectionTestUtils.setField(latestMessage, "listing", listing);
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(11L, 11L))
-                .thenReturn(List.of(conversation));
+                .thenReturn(List.of(inboxConversation));
         when(messageRepository.findFirstByConversationIdOrderBySentAtDesc(31L))
                 .thenReturn(Optional.of(latestMessage));
         when(messageRepository.countUnreadByConversationAndUser(31L, 11L)).thenReturn(0L);
