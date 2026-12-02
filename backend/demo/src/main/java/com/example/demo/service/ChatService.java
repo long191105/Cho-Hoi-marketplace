@@ -232,8 +232,11 @@ public class ChatService {
         }
         if (conversation.getBuyer().getId().equals(user.getId())
                 && !conversation.isSellerContactApproved()
-                && messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                        conversationId, user.getId(), CONTACT_REQUEST_MESSAGE_TYPES) >= 3) {
+                && messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                        conversationId,
+                        conversation.getListing().getId(),
+                        user.getId(),
+                        CONTACT_REQUEST_MESSAGE_TYPES) >= 3) {
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Bạn đã gửi tối đa 3 tin nhắn. Hãy đợi người bán xác nhận muốn liên hệ.");

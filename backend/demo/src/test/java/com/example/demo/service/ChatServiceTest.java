@@ -208,8 +208,8 @@ class ChatServiceTest {
         verify(conversationRepository).save(any(ChatConversation.class));
 
         when(conversationRepository.findByIdForUpdate(32L)).thenReturn(Optional.of(secondConversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                32L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                32L, 23L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -223,14 +223,14 @@ class ChatServiceTest {
         var message = chatService.sendMessage(32L, "Trao đổi về tai nghe");
 
         assertEquals("46", message.id());
-        verify(messageRepository).countByConversationIdAndSenderIdAndMessageTypeIn(
-                32L, buyer.getId(), Set.of(
+        verify(messageRepository).countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                32L, 23L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
                         ChatMessageType.VIDEO));
-        verify(messageRepository, never()).countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        verify(messageRepository, never()).countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 23L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -276,8 +276,8 @@ class ChatServiceTest {
     void persistsMessagesFromConversationParticipants() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -296,8 +296,8 @@ class ChatServiceTest {
         assertEquals("22", response.productId());
         verify(conversationRepository).save(conversation);
         verify(notificationService).notifyNewMessage(seller, conversation, buyer, "Chào bạn!");
-        verify(messageRepository).countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        verify(messageRepository).countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -308,8 +308,8 @@ class ChatServiceTest {
     void buyerCannotSendMoreThanThreeMessagesBeforeSellerApproval() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -328,8 +328,8 @@ class ChatServiceTest {
     void buyerCannotSendLocationOrMediaAfterThreePreApprovalMessages(ChatMessageType messageType) {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -519,8 +519,8 @@ class ChatServiceTest {
     void persistsGpsCoordinatesAsARestrictedGoogleMapsLocation() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,
@@ -548,8 +548,8 @@ class ChatServiceTest {
     void persistsPinnedGoogleMapsPlacesWithoutSharingDeviceCoordinates() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
-                31L, buyer.getId(), Set.of(
+        when(messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                31L, 22L, buyer.getId(), Set.of(
                         ChatMessageType.TEXT,
                         ChatMessageType.LOCATION,
                         ChatMessageType.IMAGE,

@@ -25,6 +25,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             select count(message)
             from ChatMessage message
             where message.conversation.id = :conversationId
+              and message.listing.id = :listingId
               and message.sender.id = :senderId
               and message.messageType in :messageTypes
               and message.content not like 'Người nhận đang bận. Đã nhỡ cuộc gọi %'
@@ -36,8 +37,9 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
               and message.content not like 'Cuộc gọi thoại đã kết thúc%'
               and message.content not like 'Cuộc gọi video đã kết thúc%'
             """)
-    long countByConversationIdAndSenderIdAndMessageTypeIn(
+    long countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
             @Param("conversationId") Long conversationId,
+            @Param("listingId") Long listingId,
             @Param("senderId") Long senderId,
             @Param("messageTypes") Set<ChatMessageType> messageTypes);
 
