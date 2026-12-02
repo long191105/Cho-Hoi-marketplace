@@ -1,0 +1,2 @@
+# Hallmark HTML test fixtures are samples, not application source.
+.agents/skills/hallmark/scripts/fixtures/**/*.html linguist-detectable=false
