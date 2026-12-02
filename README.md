@@ -33,7 +33,9 @@ Connection pool Hikari chủ động tái tạo kết nối sau 4 phút và ping
 
 Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_chat_canonical_user_columns.sql` phải được áp dụng để tạo và đồng bộ `chat_conversations.user_1_id`, `chat_conversations.user_2_id`. Nếu chạy Flyway, đặt `FLYWAY_ENABLED=true`; nếu không, áp dụng migration thủ công bằng công cụ PostgreSQL trước khi khởi động phiên bản mới.
 
-Migration `V27__add_seller_contact_approval.sql` cần được áp dụng để thêm `chat_conversations.seller_contact_approved`; migration này cũng giữ quyền liên hệ cho các hội thoại đã có tin nhắn. Flyway tắt mặc định, nên hãy chạy migration thủ công trên PostgreSQL trước khi triển khai tính năng chat mới.
+Migration `V27__add_seller_contact_approval.sql` thêm `chat_conversations.seller_contact_approved`. Migration `V29__require_explicit_seller_contact_approval.sql` thu hồi trạng thái duyệt được suy ra từ dữ liệu chat cũ; sau khi áp dụng, mọi người bán cần bấm xác nhận lại trước khi người mua tiếp tục nhắn, gọi hoặc xem số điện thoại. V29 cũng thu hồi các xác nhận đang có nên chỉ áp dụng khi đã thống nhất buộc xác nhận lại. Flyway tắt mặc định; hãy áp dụng các migration theo thứ tự trên PostgreSQL trước khi triển khai phiên bản mới.
+
+Để gửi ảnh/video trong chat, cần áp dụng migration `V21__add_chat_media_messages.sql`; migration này cho phép các loại tin IMAGE/VIDEO trong cơ sở dữ liệu. Nếu Flyway vẫn tắt, hãy chạy migration trên PostgreSQL trước khi dùng chức năng. Frontend cũng cần `VITE_CLOUDINARY_CLOUD_NAME` và `VITE_CLOUDINARY_UPLOAD_PRESET`; tham khảo `frontend/.env.example` và đặt các biến trong `.env` ở thư mục gốc (Vite được cấu hình đọc biến từ thư mục này).
 
 Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với `categories` bằng khóa ngoại, tự ánh xạ dữ liệu danh mục cũ và bỏ cột tên danh mục dư thừa. Cần áp dụng migration này trước khi chạy phiên bản mới; API vẫn trả danh mục dưới dạng tên như trước.
 

@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ChatMessage;
+import com.example.demo.model.ChatMessageType;
 import com.example.demo.model.ChatSale;
 import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ChatReview;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -271,6 +273,48 @@ class ChatServiceTest {
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.getStatusCode());
         verify(messageRepository, never()).save(any(ChatMessage.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChatMessageType.class, names = { "LOCATION", "IMAGE", "VIDEO" })
+    void buyerCannotSendLocationOrMediaAfterThreePreApprovalMessages(ChatMessageType messageType) {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(3L);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> {
+                    if (messageType == ChatMessageType.LOCATION) {
+                        chatService.sendLocationMessage(
+                                31L, "Vị trí", null, null, "https://www.google.com/maps");
+                    } else {
+                        chatService.sendMediaMessage(
+                                31L, "", "https://res.cloudinary.com/demo/image/upload/photo.jpg", messageType);
+                    }
+                });
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, exception.getStatusCode());
+        verify(messageRepository, never()).save(any(ChatMessage.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ChatMessageType.class, names = { "IMAGE", "VIDEO" })
+    void persistsImageAndVideoMessages(ChatMessageType messageType) {
+        String mediaUrl = "https://res.cloudinary.com/demo/" + messageType.name().toLowerCase() + "/upload/media";
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
+        when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 50L);
+            return saved;
+        });
+
+        var response = chatService.sendMediaMessage(31L, "", mediaUrl, messageType);
+
+        assertEquals(messageType.name(), response.messageType());
+        assertEquals(mediaUrl, response.mapUrl());
+        assertEquals(messageType == ChatMessageType.IMAGE ? "Đã gửi ảnh" : "Đã gửi video", response.content());
     }
 
     @Test
