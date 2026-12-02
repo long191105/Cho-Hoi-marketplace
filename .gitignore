@@ -32,3 +32,6 @@ replay_pid*
 # Generated graph visualization and rebuildable cache
 /graphify-out/graph.html
 /graphify-out/cache/
+
+# Local agent skills
+/.agents/skills/
