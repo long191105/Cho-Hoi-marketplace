@@ -3,6 +3,7 @@ package com.example.demo.repository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.demo.model.ChatMessage;
+import com.example.demo.model.ChatMessageType;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
@@ -19,7 +21,25 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     long countByConversationId(Long conversationId);
 
-    long countByConversationIdAndSenderId(Long conversationId, Long senderId);
+    @Query("""
+            select count(message)
+            from ChatMessage message
+            where message.conversation.id = :conversationId
+              and message.sender.id = :senderId
+              and message.messageType in :messageTypes
+              and message.content not like 'Người nhận đang bận. Đã nhỡ cuộc gọi %'
+              and message.content not like 'Người nhận đã từ chối cuộc gọi %'
+              and message.content not like 'Người nhận hiện không trực tuyến để nhận cuộc gọi %'
+              and message.content not like 'Cuộc gọi thoại đã bị hủy%'
+              and message.content not like 'Cuộc gọi video đã bị hủy%'
+              and message.content not like 'Không có phản hồi cho cuộc gọi %'
+              and message.content not like 'Cuộc gọi thoại đã kết thúc%'
+              and message.content not like 'Cuộc gọi video đã kết thúc%'
+            """)
+    long countByConversationIdAndSenderIdAndMessageTypeIn(
+            @Param("conversationId") Long conversationId,
+            @Param("senderId") Long senderId,
+            @Param("messageTypes") Set<ChatMessageType> messageTypes);
 
     @Query("""
             select count(message) > 0

@@ -244,7 +244,12 @@ class ChatServiceTest {
     void persistsMessagesFromConversationParticipants() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(2L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 45L);
@@ -259,13 +264,24 @@ class ChatServiceTest {
         assertEquals("22", response.productId());
         verify(conversationRepository).save(conversation);
         verify(notificationService).notifyNewMessage(seller, conversation, buyer, "Chào bạn!");
+        verify(messageRepository).countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO));
     }
 
     @Test
     void buyerCannotSendMoreThanThreeMessagesBeforeSellerApproval() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(3L);
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(3L);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -280,7 +296,12 @@ class ChatServiceTest {
     void buyerCannotSendLocationOrMediaAfterThreePreApprovalMessages(ChatMessageType messageType) {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(3L);
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(3L);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -466,7 +487,12 @@ class ChatServiceTest {
     void persistsGpsCoordinatesAsARestrictedGoogleMapsLocation() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(0L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 46L);
@@ -490,7 +516,12 @@ class ChatServiceTest {
     void persistsPinnedGoogleMapsPlacesWithoutSharingDeviceCoordinates() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findByIdForUpdate(31L)).thenReturn(Optional.of(conversation));
-        when(messageRepository.countByConversationIdAndSenderId(31L, buyer.getId())).thenReturn(0L);
+        when(messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                31L, buyer.getId(), Set.of(
+                        ChatMessageType.TEXT,
+                        ChatMessageType.LOCATION,
+                        ChatMessageType.IMAGE,
+                        ChatMessageType.VIDEO))).thenReturn(0L);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(invocation -> {
             ChatMessage saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 47L);
