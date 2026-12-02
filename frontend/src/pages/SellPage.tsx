@@ -338,7 +338,7 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
         },
       })
       if (!generatedDescription.trim()) {
-        throw new Error('Gemini chưa trả về nội dung mô tả. Vui lòng thử lại.')
+        throw new Error('Trợ lý AI chưa trả về nội dung mô tả. Vui lòng thử lại.')
       }
       setDescription(generatedDescription.trim())
       setDescriptionGenerationStatus('Mô tả đã được tạo. Hãy kiểm tra và chỉnh sửa trước khi đăng tin.')
@@ -410,7 +410,7 @@ export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadD
                 <small>Ghi tình trạng, đặc điểm, phụ kiện đi kèm và lưu ý cho người mua; tối thiểu 20 ký tự.</small>
                 <button className="button-secondary ai-description-button" type="button" disabled={isLoadingDraft || isGeneratingDescription} aria-busy={isGeneratingDescription} onClick={() => void handleGenerateDescription()}>
                   {isGeneratingDescription ? <span className="ai-description-spinner" aria-hidden="true" /> : <Sparkles size={15} />}
-                  {isGeneratingDescription ? 'Đang tạo mô tả...' : '🤖 Tự động tạo mô tả bằng AI'}
+                  {isGeneratingDescription ? 'Đang tạo mô tả...' : '🤖 AI gợi ý mô tả'}
                 </button>
               </div>
               {descriptionGenerationStatus && <p className="ai-description-status" role="status">{descriptionGenerationStatus}</p>}
