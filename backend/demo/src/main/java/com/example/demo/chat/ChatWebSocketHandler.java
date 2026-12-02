@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -163,6 +164,9 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             broadcast(participants, Map.of("type", "message", "message", savedMessage));
         } catch (ResponseStatusException exception) {
             sendError(session, exception.getReason() == null ? "Không thể gửi tin nhắn." : exception.getReason());
+        } catch (DataIntegrityViolationException exception) {
+            logger.error("Could not persist a chat message; check the chat database migrations.", exception);
+            sendError(session, "Không thể lưu tin nhắn. Hãy kiểm tra schema cơ sở dữ liệu; ảnh/video cần migration V21.");
         }
     }
 
