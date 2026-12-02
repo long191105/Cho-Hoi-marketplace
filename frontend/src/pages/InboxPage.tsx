@@ -588,7 +588,8 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
   const isLoadingMessages = Boolean(activeId && !loadedConversations[activeId])
   const buyerMessageCount = activeChat
     ? messages.filter((item) => item.senderId === (activeChat.currentUserIsSeller ? activeChat.participantId : String(user.id))
-      && (item.messageType === 'TEXT' || item.messageType === 'LOCATION' || item.messageType === 'IMAGE' || item.messageType === 'VIDEO')).length
+      && (item.messageType === 'TEXT' || item.messageType === 'LOCATION' || item.messageType === 'IMAGE' || item.messageType === 'VIDEO')
+      && !isCallHistoryMessage(item)).length
     : 0
   const buyerMessageLimitReached = Boolean(activeChat
     && !activeChat.currentUserIsSeller

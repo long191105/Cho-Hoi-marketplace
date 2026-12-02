@@ -42,6 +42,11 @@ import com.example.demo.repository.UserAccountRepository;
 public class ChatService {
 
     private static final Duration REVIEW_WINDOW = Duration.ofMinutes(1);
+    private static final Set<ChatMessageType> CONTACT_REQUEST_MESSAGE_TYPES = Set.of(
+            ChatMessageType.TEXT,
+            ChatMessageType.LOCATION,
+            ChatMessageType.IMAGE,
+            ChatMessageType.VIDEO);
 
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
@@ -230,7 +235,8 @@ public class ChatService {
         }
         if (conversation.getBuyer().getId().equals(user.getId())
                 && !conversation.isSellerContactApproved()
-                && messageRepository.countByConversationIdAndSenderId(conversationId, user.getId()) >= 3) {
+                && messageRepository.countByConversationIdAndSenderIdAndMessageTypeIn(
+                        conversationId, user.getId(), CONTACT_REQUEST_MESSAGE_TYPES) >= 3) {
             throw new ResponseStatusException(
                     HttpStatus.TOO_MANY_REQUESTS,
                     "Bạn đã gửi tối đa 3 tin nhắn. Hãy đợi người bán xác nhận muốn liên hệ.");
