@@ -466,6 +466,11 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
             return
           }
 
+          if (event.type === 'sale-confirmed') {
+            void refreshConversations()
+            return
+          }
+
           if (event.type !== 'message') {
             void callSignalHandlerRef.current(event).catch((callError: unknown) => {
               console.error('Không thể thiết lập cuộc gọi.', callError)
@@ -711,22 +716,36 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
     if (!isVisible || !activeChat?.saleConfirmed) return
 
     const conversationId = activeChat.id
+    let pollingTimer: number | undefined
+    let deadlineTimer: number | undefined
     async function refreshReviewStatus() {
       try {
         const status = await api.getChatReviewStatus(conversationId)
         if (active) {
           setReviewStatus(status)
           setReviewStatusConversationId(conversationId)
+          if (deadlineTimer) window.clearTimeout(deadlineTimer)
+          const reviewDeadline = status.reviewDeadline ? Date.parse(status.reviewDeadline) : Number.NaN
+          if (status.eligible && Number.isFinite(reviewDeadline)) {
+            deadlineTimer = window.setTimeout(
+              () => { void refreshReviewStatus() },
+              Math.max(0, reviewDeadline - Date.now()) + 25,
+            )
+          } else if (pollingTimer) {
+            window.clearInterval(pollingTimer)
+            pollingTimer = undefined
+          }
         }
       } catch (loadError) {
         if (active) setReviewError(loadError instanceof Error ? loadError.message : 'Không thể tải trạng thái đánh giá.')
       }
     }
     void refreshReviewStatus()
-    const timer = window.setInterval(() => { void refreshReviewStatus() }, 15_000)
+    pollingTimer = window.setInterval(() => { void refreshReviewStatus() }, 15_000)
     return () => {
       active = false
-      window.clearInterval(timer)
+      if (pollingTimer) window.clearInterval(pollingTimer)
+      if (deadlineTimer) window.clearTimeout(deadlineTimer)
     }
   }, [activeChat?.id, activeChat?.saleConfirmed, api, isVisible])
 
@@ -1285,11 +1304,15 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
                     <p className="chat-review-hint" role="status">
                       {activeReviewStatus.publishedReviews.some((review) => review.reviewerId === String(user.id))
                         ? 'Đánh giá của bạn đã được công khai.'
-                        : 'Đánh giá của bạn đã được gửi và đang được ẩn. Đánh giá sẽ hiện khi cả hai bên hoàn tất hoặc sau 48 giờ.'}
+                        : 'Đánh giá của bạn đã được gửi và đang được ẩn. Đánh giá sẽ công khai sau 1 phút kể từ lúc xác nhận bán.'}
                     </p>
+                  )}
+                  {activeReviewStatus && !activeReviewStatus.eligible && !activeReviewStatus.ownReviewSubmitted && (
+                    <p className="chat-review-hint" role="status">Thời hạn 1 phút đã kết thúc. Bạn không thể gửi đánh giá nữa.</p>
                   )}
                   {activeReviewStatus?.eligible && !activeReviewStatus.ownReviewSubmitted && (
                     <form className="chat-review-form" onSubmit={(event) => void submitReview(event)}>
+                      <p className="chat-review-hint">Hai bên có 1 phút kể từ lúc xác nhận bán để đánh giá. Các đánh giá chỉ công khai khi hết thời gian.</p>
                       <fieldset className="chat-review-stars" aria-label="Chọn số sao">
                         <legend>Chấm điểm giao dịch</legend>
                         {[1, 2, 3, 4, 5].map((rating) => (

@@ -43,4 +43,8 @@ public class ChatSale {
         this.conversation = conversation;
         this.listing = listing;
     }
+
+    public Instant getConfirmedAt() {
+        return confirmedAt;
+    }
 }

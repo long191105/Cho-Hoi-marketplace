@@ -7,6 +7,7 @@ import type { AuthSession } from '../services/MarketplaceApi'
 
 interface AuthPageProps {
   onBack: () => void
+  onHome: () => void
   onAuthenticate: (mode: 'login' | 'register', fullName: string, email: string, password: string, phone: string) => Promise<AuthSession | null>
   onVerify: (email: string, otp: string) => Promise<AuthSession>
   onResend: (email: string) => Promise<void>
@@ -16,6 +17,7 @@ interface AuthPageProps {
 
 export function AuthPage({
   onBack,
+  onHome,
   onAuthenticate,
   onVerify,
   onResend,
@@ -136,7 +138,7 @@ export function AuthPage({
       <section className="auth-form-side">
         <div className="auth-form-container">
           <div className="auth-mobile-heading">
-            <div className="auth-brand"><img className="auth-brand-logo" src="/favicon.png" alt="" /><ChoHoiWordmark className="auth-wordmark" /></div>
+            <button type="button" className="auth-brand" aria-label="Về trang chủ Chợ Hời" onClick={onHome}><img className="auth-brand-logo" src="/favicon.png" alt="" /><ChoHoiWordmark className="auth-wordmark" /></button>
             <button className="auth-mobile-back" onClick={onBack}><ArrowLeft size={15} /> Khám phá</button>
           </div>
           <div className="auth-form-card">

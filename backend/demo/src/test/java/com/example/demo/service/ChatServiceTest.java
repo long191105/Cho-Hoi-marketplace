@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ChatMessage;
+import com.example.demo.model.ChatSale;
 import com.example.demo.support.TestDataFactory;
 import com.example.demo.model.ChatReview;
 import com.example.demo.model.Listing;
@@ -620,7 +621,7 @@ class ChatServiceTest {
 
     @Test
     @Tag("TC-IDOR-009")
-    void buyerCanReviewOnlyAfterSaleAndReviewStaysHiddenUntilSecondReview() {
+    void buyerCanReviewOnlyAfterSaleAndReviewStaysHiddenForOneMinute() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
 
@@ -629,7 +630,8 @@ class ChatServiceTest {
                 () -> chatService.submitReview(31L, new ChatReviewRequest(5, "Tốt", List.of("Mô tả đúng thực tế"), List.of())));
         assertEquals(HttpStatus.CONFLICT, beforeSale.getStatusCode());
 
-        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
+        ChatSale sale = new ChatSale(conversation, listing);
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L)).thenReturn(Optional.of(sale));
         AtomicReference<ChatReview> savedReview = new AtomicReference<>();
         when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L)).thenReturn(Optional.empty());
         when(reviewRepository.save(any(ChatReview.class))).thenAnswer(invocation -> {
@@ -647,7 +649,79 @@ class ChatServiceTest {
 
         assertTrue(status.ownReviewSubmitted());
         assertEquals("61", status.ownReview().id());
+        assertTrue(status.eligible());
         assertTrue(status.publishedReviews().isEmpty());
+        assertEquals(sale.getConfirmedAt().plusSeconds(60), status.reviewDeadline());
+    }
+
+    @Test
+    void shouldKeepBothReviewsHiddenUntilOneMinuteAfterSaleConfirmation() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        ChatSale sale = saleConfirmedAgoSeconds(30);
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L)).thenReturn(Optional.of(sale));
+        when(reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(31L, 22L))
+                .thenReturn(List.of(
+                        review(61L, buyer, seller),
+                        review(62L, seller, buyer)));
+
+        var status = chatService.getReviewStatus(31L);
+
+        assertTrue(status.eligible());
+        assertTrue(status.ownReviewSubmitted());
+        assertTrue(status.publishedReviews().isEmpty());
+    }
+
+    @Test
+    void shouldPublishReviewsAndCloseWindowAfterOneMinute() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        ChatSale sale = saleConfirmedAgoSeconds(61);
+        ChatReview submittedReview = review(61L, seller, buyer);
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L)).thenReturn(Optional.of(sale));
+        when(reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(31L, 22L))
+                .thenReturn(List.of(submittedReview));
+        when(reviewRepository.findByRevieweeIdOrderByCreatedAtDesc(11L))
+                .thenReturn(List.of(submittedReview));
+
+        var status = chatService.getReviewStatus(31L);
+        var profileReviews = chatService.getPublishedReviewsForUser(11L);
+
+        assertFalse(status.eligible());
+        assertFalse(status.ownReviewSubmitted());
+        assertEquals(1, status.publishedReviews().size());
+        assertEquals(1, profileReviews.size());
+    }
+
+    @Test
+    void shouldHideProfileReviewsBeforeOneMinuteHasPassed() {
+        ChatReview submittedReview = review(61L, seller, buyer);
+        when(reviewRepository.findByRevieweeIdOrderByCreatedAtDesc(11L))
+                .thenReturn(List.of(submittedReview));
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L))
+                .thenReturn(
+                        Optional.of(saleConfirmedAgoSeconds(30)),
+                        Optional.of(saleConfirmedAgoSeconds(61)));
+
+        assertTrue(chatService.getPublishedReviewsForUser(11L).isEmpty());
+        assertEquals(1, chatService.getPublishedReviewsForUser(11L).size());
+    }
+
+    @Test
+    void shouldRejectReviewAfterOneMinuteWindowExpires() {
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L))
+                .thenReturn(Optional.of(saleConfirmedAgoSeconds(61)));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> chatService.submitReview(
+                        31L,
+                        new ChatReviewRequest(5, "Tốt", List.of(), List.of())));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(reviewRepository, never()).save(any(ChatReview.class));
     }
 
     @Test
@@ -676,7 +750,8 @@ class ChatServiceTest {
     void reviewerCannotSubmitSecondReviewForSameTransaction() {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
-        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L))
+                .thenReturn(Optional.of(new ChatSale(conversation, listing)));
         when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L))
                 .thenReturn(Optional.of(new ChatReview(conversation, listing, buyer, seller, 5, "First", List.of(), List.of())));
 
@@ -760,7 +835,8 @@ class ChatServiceTest {
         when(currentUserService.requireUser()).thenReturn(buyer);
         when(conversationRepository.findById(31L)).thenReturn(Optional.of(conversation));
         when(reviewRepository.findByConversationIdAndListingIdAndReviewerId(31L, 22L, 11L)).thenReturn(Optional.empty());
-        when(saleRepository.existsByConversationIdAndListingId(31L, 22L)).thenReturn(true);
+        when(saleRepository.findByConversationIdAndListingId(31L, 22L))
+                .thenReturn(Optional.of(new ChatSale(conversation, listing)));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -770,6 +846,18 @@ class ChatServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(reviewRepository, never()).save(any(ChatReview.class));
+    }
+
+    private ChatSale saleConfirmedAgoSeconds(long seconds) {
+        ChatSale sale = new ChatSale(conversation, listing);
+        ReflectionTestUtils.setField(sale, "confirmedAt", Instant.now().minusSeconds(seconds));
+        return sale;
+    }
+
+    private ChatReview review(Long id, UserAccount reviewer, UserAccount reviewee) {
+        ChatReview review = new ChatReview(conversation, listing, reviewer, reviewee, 5, "Tốt", List.of(), List.of());
+        ReflectionTestUtils.setField(review, "id", id);
+        return review;
     }
 
     private static UserAccount user(Long id, String name) {

@@ -41,6 +41,8 @@ import com.example.demo.repository.UserAccountRepository;
 @Service
 public class ChatService {
 
+    private static final Duration REVIEW_WINDOW = Duration.ofMinutes(1);
+
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatReviewRepository reviewRepository;
@@ -266,11 +268,12 @@ public class ChatService {
 
     @Transactional(readOnly = true)
     public List<ChatReviewResponse> getPublishedReviewsForUser(Long userId) {
-        Instant unlockAt = Instant.now().minus(Duration.ofHours(48));
+        Instant now = Instant.now();
         return reviewRepository.findByRevieweeIdOrderByCreatedAtDesc(userId).stream()
-                .filter(review -> !review.getCreatedAt().isAfter(unlockAt)
-                        || reviewRepository.countByConversationIdAndListingId(
-                                review.getConversation().getId(), review.getListing().getId()) == 2)
+                .filter(review -> saleRepository.findByConversationIdAndListingId(
+                                review.getConversation().getId(), review.getListing().getId())
+                        .map(sale -> !now.isBefore(reviewDeadline(sale)))
+                        .orElse(false))
                 .map(ChatReviewResponse::from)
                 .toList();
     }
@@ -280,8 +283,14 @@ public class ChatService {
         UserAccount reviewer = currentUserService.requireUser();
         ChatConversation conversation = requireParticipant(conversationId, reviewer);
         Listing listing = conversation.getListing();
-        if (!saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ có thể đánh giá sau khi người bán xác nhận đã bán trong cuộc trò chuyện này.");
+        ChatSale sale = saleRepository.findByConversationIdAndListingId(conversation.getId(), listing.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Chỉ có thể đánh giá sau khi người bán xác nhận đã bán trong cuộc trò chuyện này."));
+        if (!Instant.now().isBefore(reviewDeadline(sale))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Đã hết thời hạn 1 phút để đánh giá giao dịch.");
         }
         if (reviewRepository.findByConversationIdAndListingIdAndReviewerId(
                 conversationId, listing.getId(), reviewer.getId()).isPresent()) {
@@ -309,8 +318,11 @@ public class ChatService {
 
     private ChatReviewStatusResponse toReviewStatus(ChatConversation conversation, UserAccount reviewer) {
         Listing listing = conversation.getListing();
-        boolean eligible = saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId());
-        List<ChatReview> reviews = eligible
+        var sale = saleRepository.findByConversationIdAndListingId(conversation.getId(), listing.getId());
+        Instant reviewDeadline = sale.map(ChatService::reviewDeadline).orElse(null);
+        Instant now = Instant.now();
+        boolean eligible = reviewDeadline != null && now.isBefore(reviewDeadline);
+        List<ChatReview> reviews = sale.isPresent()
                 ? reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(
                         conversation.getId(), listing.getId())
                 : List.of();
@@ -318,17 +330,19 @@ public class ChatService {
                 .filter(review -> review.getReviewer().getId().equals(reviewer.getId()))
                 .findFirst()
                 .orElse(null);
-        boolean publishAll = reviews.size() == 2;
-        Instant unlockAt = Instant.now().minus(Duration.ofHours(48));
-        List<ChatReviewResponse> publishedReviews = reviews.stream()
-                .filter(review -> publishAll || !review.getCreatedAt().isAfter(unlockAt))
-                .map(ChatReviewResponse::from)
-                .toList();
+        List<ChatReviewResponse> publishedReviews = eligible
+                ? List.of()
+                : reviews.stream().map(ChatReviewResponse::from).toList();
         return new ChatReviewStatusResponse(
                 eligible,
                 ownReview != null,
                 ownReview == null ? null : ChatReviewResponse.from(ownReview),
-                publishedReviews);
+                publishedReviews,
+                reviewDeadline);
+    }
+
+    private static Instant reviewDeadline(ChatSale sale) {
+        return sale.getConfirmedAt().plus(REVIEW_WINDOW);
     }
 
     private static void validateReview(boolean isSeller, int rating, String comment, List<String> tags, List<String> images) {
