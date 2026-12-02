@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.demo.dto.GenerateDescriptionRequest;
-import com.example.demo.service.GeminiDescriptionService;
+import com.example.demo.service.GroqDescriptionService;
 
 import jakarta.validation.Valid;
 
@@ -14,9 +14,9 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/generate-description")
 public class GenerateDescriptionController {
 
-    private final GeminiDescriptionService descriptionService;
+    private final GroqDescriptionService descriptionService;
 
-    public GenerateDescriptionController(GeminiDescriptionService descriptionService) {
+    public GenerateDescriptionController(GroqDescriptionService descriptionService) {
         this.descriptionService = descriptionService;
     }
 

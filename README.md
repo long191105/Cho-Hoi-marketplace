@@ -47,7 +47,7 @@ Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với 
 
 ## Tạo mô tả tin đăng bằng AI
 
-Đặt `GEMINI_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và dùng model `gemini-3.5-flash-lite`. Nếu chưa cấu hình khóa, endpoint trả lỗi cấu hình dịch vụ; các tính năng khác vẫn hoạt động.
+Đặt `GROQ_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và gọi Groq Chat Completions với model `openai/gpt-oss-20b`. Nếu chưa cấu hình khóa hoặc Groq không khả dụng/vượt hạn mức, endpoint trả lỗi 503 thân thiện; các tính năng khác vẫn hoạt động. Mức sử dụng model có thể phát sinh phí theo biểu giá và hạn mức tài khoản Groq.
 
 ## Chạy backend
 
@@ -93,7 +93,7 @@ Frontend trên Vercel không thể gọi backend qua `localhost`; URL đó trỏ
 3. Sau khi deploy, kiểm tra `https://<backend-render-url>/api/health`. Sao chép URL backend dạng `https://<backend-render-url>` (không thêm `/api`).
 4. Trong Vercel, mở **Settings → Environment Variables**, đặt `VITE_API_BASE_URL` thành `https://<backend-render-url>/api` cho môi trường Production, rồi redeploy frontend.
 
-Thay `<backend-render-url>` bằng hostname Render thật. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL` và tùy chọn `BREVO_FROM_NAME` trong **Environment** của backend Render. Biến frontend `VITE_API_BASE_URL` được đóng gói lúc build nên chỉ thêm biến là chưa đủ; cần deploy lại frontend.
+Thay `<backend-render-url>` bằng hostname Render thật. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, tùy chọn `BREVO_FROM_NAME` và `GROQ_API_KEY` trong **Environment** của backend Render. Biến frontend `VITE_API_BASE_URL` được đóng gói lúc build nên chỉ thêm biến là chưa đủ; cần deploy lại frontend.
 
 Mỗi tin đăng có đường dẫn chia sẻ dạng `https://<frontend-domain>/tin/<id>`. Quy tắc rewrite trong `frontend/vercel.json` giúp mở trực tiếp hoặc tải lại đường dẫn này vẫn trả về ứng dụng frontend; sau khi cập nhật cấu hình, hãy deploy lại frontend trên Vercel.
 
