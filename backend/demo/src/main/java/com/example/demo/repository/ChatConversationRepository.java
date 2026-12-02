@@ -17,7 +17,7 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
 
     List<ChatConversation> findAllByListingId(Long listingId);
 
-    Optional<ChatConversation> findByUser1IdAndUser2Id(Long user1Id, Long user2Id);
+    Optional<ChatConversation> findByBuyerIdAndListingId(Long buyerId, Long listingId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select conversation from ChatConversation conversation where conversation.id = :id")

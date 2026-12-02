@@ -17,8 +17,8 @@ import jakarta.persistence.UniqueConstraint;
 @Table(
         name = "chat_conversations",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_chat_conversation_user_pair",
-                columnNames = {"user_1_id", "user_2_id"}))
+                name = "uk_chat_conversation_listing_buyer",
+                columnNames = {"listing_id", "buyer_id"}))
 public class ChatConversation {
 
     @Id
@@ -77,10 +77,6 @@ public class ChatConversation {
 
     public UserAccount getSeller() {
         return seller;
-    }
-
-    public void setListing(Listing listing) {
-        this.listing = listing;
     }
 
     public Instant getUpdatedAt() {

@@ -96,11 +96,8 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bạn không thể tự bắt đầu cuộc trò chuyện với tin đăng của mình.");
         }
 
-        Long firstUserId = Math.min(buyer.getId(), seller.getId());
-        Long secondUserId = Math.max(buyer.getId(), seller.getId());
-        ChatConversation conversation = conversationRepository.findByUser1IdAndUser2Id(firstUserId, secondUserId)
+        ChatConversation conversation = conversationRepository.findByBuyerIdAndListingId(buyer.getId(), listing.getId())
                 .orElseGet(() -> new ChatConversation(listing, buyer, seller));
-        conversation.setListing(listing);
         conversation.touch();
         conversation = conversationRepository.save(conversation);
         return toResponse(conversation, buyer, false);

@@ -35,6 +35,8 @@ Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_
 
 Migration `V27__add_seller_contact_approval.sql` thêm `chat_conversations.seller_contact_approved`. Migration `V29__require_explicit_seller_contact_approval.sql` thu hồi trạng thái duyệt được suy ra từ dữ liệu chat cũ; sau khi áp dụng, mọi người bán cần bấm xác nhận lại trước khi người mua tiếp tục nhắn, gọi hoặc xem số điện thoại. V29 cũng thu hồi các xác nhận đang có nên chỉ áp dụng khi đã thống nhất buộc xác nhận lại. Flyway tắt mặc định; hãy áp dụng các migration theo thứ tự trên PostgreSQL trước khi triển khai phiên bản mới.
 
+Migration `V30__scope_chat_conversations_to_listing.sql` thay ràng buộc duy nhất của chat từ cặp người dùng sang tin đăng và người mua, để mỗi sản phẩm có đoạn chat và hạn mức tin nhắn riêng. Nếu Flyway tắt, áp dụng migration này trên PostgreSQL trước khi khởi động phiên bản mới.
+
 Để gửi ảnh/video trong chat, cần áp dụng migration `V21__add_chat_media_messages.sql`; migration này cho phép các loại tin IMAGE/VIDEO trong cơ sở dữ liệu. Nếu Flyway vẫn tắt, hãy chạy migration trên PostgreSQL trước khi dùng chức năng. Frontend cũng cần `VITE_CLOUDINARY_CLOUD_NAME` và `VITE_CLOUDINARY_UPLOAD_PRESET`; tham khảo `frontend/.env.example` và đặt các biến trong `.env` ở thư mục gốc (Vite được cấu hình đọc biến từ thư mục này).
 
 Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với `categories` bằng khóa ngoại, tự ánh xạ dữ liệu danh mục cũ và bỏ cột tên danh mục dư thừa. Cần áp dụng migration này trước khi chạy phiên bản mới; API vẫn trả danh mục dưới dạng tên như trước.
