@@ -587,7 +587,8 @@ export function InboxPage({ api, user, initialConversationId, initialProduct, is
   const messages = useMemo(() => messagesByConversation[activeId] ?? [], [activeId, messagesByConversation])
   const isLoadingMessages = Boolean(activeId && !loadedConversations[activeId])
   const buyerMessageCount = activeChat
-    ? messages.filter((item) => item.senderId === (activeChat.currentUserIsSeller ? activeChat.participantId : String(user.id))
+    ? messages.filter((item) => item.productId === activeChat.listingId
+      && item.senderId === (activeChat.currentUserIsSeller ? activeChat.participantId : String(user.id))
       && (item.messageType === 'TEXT' || item.messageType === 'LOCATION' || item.messageType === 'IMAGE' || item.messageType === 'VIDEO')
       && !isCallHistoryMessage(item)).length
     : 0
