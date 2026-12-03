@@ -42,6 +42,7 @@ export function ExplorePage({ listings, savedIds, categoryCounts, categories, on
     let frameId = 0
     let lastFrameTime = 0
     let fractionalDistance = 0
+    let mobileStepElapsed = 0
     const animate = (time: number) => {
       const carouselStage = rail.parentElement
       const isPaused = document.visibilityState !== 'visible'
@@ -53,15 +54,28 @@ export function ExplorePage({ listings, savedIds, categoryCounts, categories, on
       if (isPaused) {
         lastFrameTime = 0
         fractionalDistance = 0
+        mobileStepElapsed = 0
       } else if (cycleWidth >= rail.clientWidth && cycleWidth > 0) {
         const elapsed = lastFrameTime ? Math.min(time - lastFrameTime, 50) : 0
-        fractionalDistance += elapsed * 0.03
-        const pixelDelta = Math.floor(fractionalDistance)
-        if (pixelDelta > 0) {
-          rail.scrollLeft += pixelDelta
-          fractionalDistance -= pixelDelta
-          if (rail.scrollLeft >= cycleWidth * 2) rail.scrollLeft -= cycleWidth
-          else if (rail.scrollLeft < cycleWidth) rail.scrollLeft += cycleWidth
+        if (window.matchMedia('(max-width: 760px)').matches) {
+          mobileStepElapsed += elapsed
+          if (mobileStepElapsed >= 2400) {
+            mobileStepElapsed = 0
+            const firstTile = firstSet.firstElementChild
+            const tileGap = Number.parseFloat(window.getComputedStyle(firstSet).columnGap) || 0
+            const step = (firstTile?.getBoundingClientRect().width ?? rail.clientWidth / 2) + tileGap
+            if (rail.scrollLeft + step >= cycleWidth * 2) rail.scrollLeft -= cycleWidth
+            rail.scrollBy({ left: step, behavior: 'smooth' })
+          }
+        } else {
+          fractionalDistance += elapsed * 0.03
+          const pixelDelta = Math.floor(fractionalDistance)
+          if (pixelDelta > 0) {
+            rail.scrollLeft += pixelDelta
+            fractionalDistance -= pixelDelta
+            if (rail.scrollLeft >= cycleWidth * 2) rail.scrollLeft -= cycleWidth
+            else if (rail.scrollLeft < cycleWidth) rail.scrollLeft += cycleWidth
+          }
         }
         lastFrameTime = time
       }
