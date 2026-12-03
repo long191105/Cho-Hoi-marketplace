@@ -1576,14 +1576,14 @@ img { display: block; max-width: 100%; }
   .page-container { width: min(100% - 32px, 620px); }
   .announcement { min-height: 29px; font-size: 10px; }
   .announcement button { font-size: 10px; }
-  .header-main { position: relative; min-height: 65px; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; }
+  .header-main { position: relative; min-height: 65px; grid-template-columns: auto minmax(0, 1fr) 44px; gap: 8px; }
   .brand { min-width: 0; gap: 3px; font-size: 17px; }
   .brand-icon { width: 26px; height: 26px; border-radius: 9px 9px 9px 3px; }
   .brand-logo-image { width: 26px; height: 26px; }
   .brand small { display: none; }
   .header-actions { display: none; }
   .header-search { height: 44px; gap: 6px; padding: 3px 4px 3px 8px; border-radius: 11px; }
-  .site-header:not(.site-header-home) .header-search { position: absolute; left: 50%; width: min(126px, calc(100% - 190px)); transform: translateX(-50%); }
+  .site-header:not(.site-header-home) .header-search { position: static; grid-column: 2; justify-self: center; width: min(180px, 100%); transform: none; }
   .header-search .location-picker { display: none; }
   .header-search > svg { display: none; }
   .header-search input { min-width: 0; font-size: 16px; }
@@ -1625,9 +1625,9 @@ img { display: block; max-width: 100%; }
   .site-header-home-compact { height: 65px; margin: 0; overflow: visible; }
   .home-header-placeholder { height: calc(33.333333vw + 54px); }
   .site-header-home-compact .home-banner-image { display: none; }
-  .site-header-home-compact .header-main { min-height: 65px; grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto; gap: 10px; padding-top: 0; }
-  .site-header-home-compact .header-search { position: absolute; top: 50%; left: 50%; width: min(126px, calc(100% - 190px)); transform: translate(-50%, -50%); }
-  .site-header-home-compact .mobile-menu-toggle { grid-column: 2; grid-row: 1; color: #586454; }
+  .site-header-home-compact .header-main { min-height: 65px; grid-template-columns: auto minmax(0, 1fr) 44px; grid-template-rows: auto; gap: 8px; padding-top: 0; }
+  .site-header-home-compact .header-search { position: static; grid-column: 2; justify-self: center; width: min(180px, 100%); transform: none; }
+  .site-header-home-compact .mobile-menu-toggle { grid-column: 3; grid-row: 1; color: #586454; }
   .site-header-home-compact .header-bottom { min-height: 0; border: 0; }
   .site-header-home-compact .header-bottom-inner { width: 100%; min-height: 0; justify-content: flex-end; }
   .site-header-home-compact .main-nav { position: absolute; top: 100%; right: 0; left: 0; display: none; padding: 6px 16px 14px; border-bottom: 1px solid var(--line); background: #fffefa; box-shadow: 0 12px 18px rgb(40 48 36 / 8%); }
