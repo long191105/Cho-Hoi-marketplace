@@ -1697,8 +1697,10 @@ img { display: block; max-width: 100%; }
   .section-description { font-size: 10px; }
   .category-carousel-stage { grid-template-columns: 30px minmax(0, 1fr) 30px; gap: 4px; }
   .category-carousel-arrow { width: 29px; height: 29px; }
+  .category-carousel-viewport { scroll-snap-type: x mandatory; }
   .category-grid { gap: 7px; }
-  .category-tile { flex-basis: 39cqw; min-height: 116px; gap: 8px; padding: 12px 8px; }
+  .category-loop-set { gap: 12px; }
+  .category-tile { flex: 0 0 clamp(96px, 42cqw, 118px); min-height: 116px; gap: 8px; padding: 12px 8px; scroll-snap-align: start; }
   .category-icon { width: 50px; height: 50px; }
   .category-icon svg { width: 22px; }
   .category-name { font-size: 10px; }
