@@ -1,18 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, ExternalLink, ImagePlus, Map, MapPin, MessageCircle, Mic, MicOff, Phone, PhoneOff, Search, Send, Star, Video, VideoOff, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, ImagePlus, Map as MapIcon, MapPin, MessageCircle, Mic, MicOff, Phone, PhoneOff, Search, Send, Star, Video, VideoOff, X } from 'lucide-react'
 import type { AuthUser, CallType, ChatConversation, ChatMessage, ChatReviewStatus, ChatSocketEvent, MarketplaceApi } from '../services/MarketplaceApi'
-import { uploadImagesToCloudinary } from '../services/CloudinaryUpload'
+import { uploadChatMediaToCloudinary, uploadImagesToCloudinary } from '../services/CloudinaryUpload'
 import { useAppDialog } from '../components/AppDialogContext'
+import { ReportButton } from '../components/ReportButton'
 
 interface InboxPageProps {
   api: MarketplaceApi
   user: AuthUser
   initialConversationId: string | null
+  initialProduct: ChatConversation | null
   isVisible: boolean
   onOpenListing: (listingId: string) => void
+  onOpenProfile: (userId: string) => void
   onListingSold: (listingId: string) => void
   onUnreadCountChange: (count: number) => void
+  onIncomingMessage: (notification: { senderName: string; content: string; conversationId: string }) => void
+}
+
+interface ChatProductContext {
+  id: string
+  title: string
+  image: string
+  price: number
+  giveaway: boolean
 }
 
 type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'error'
@@ -23,10 +35,12 @@ type CallState =
 type ActiveCallState = Exclude<CallState, { status: 'idle' }>
 type CallSignalEvent = Extract<ChatSocketEvent, { type: `call-${string}` }>
 
-export function InboxPage({ api, user, initialConversationId, isVisible, onOpenListing, onListingSold, onUnreadCountChange }: InboxPageProps) {
+export function InboxPage({ api, user, initialConversationId, initialProduct, isVisible, onOpenListing, onOpenProfile, onListingSold, onUnreadCountChange, onIncomingMessage }: InboxPageProps) {
   const [conversations, setConversations] = useState<ChatConversation[]>([])
   const [activeId, setActiveId] = useState(initialConversationId ?? '')
   const [messagesByConversation, setMessagesByConversation] = useState<Record<string, ChatMessage[]>>({})
+  const [displayedProduct, setDisplayedProduct] = useState<ChatProductContext | null>(null)
+  const [dismissedInitialProductKey, setDismissedInitialProductKey] = useState<string | null>(null)
   const [loadedConversations, setLoadedConversations] = useState<Record<string, boolean>>({})
   const [message, setMessage] = useState('')
   const [pinnedLocation, setPinnedLocation] = useState('')
@@ -38,6 +52,8 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   const [isSharingLocation, setIsSharingLocation] = useState(false)
   const [isPinningLocation, setIsPinningLocation] = useState(false)
   const [locationError, setLocationError] = useState('')
+  const [mediaError, setMediaError] = useState('')
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false)
   const [error, setError] = useState('')
   const [callState, setCallState] = useState<CallState>({ status: 'idle' })
   const [callElapsedSeconds, setCallElapsedSeconds] = useState(0)
@@ -56,14 +72,15 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   const { showConfirm } = useAppDialog()
   const socketRef = useRef<WebSocket | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
+  const isAtBottomRef = useRef(true)
   const localVideoRef = useRef<HTMLVideoElement>(null)
   const remoteVideoRef = useRef<HTMLVideoElement>(null)
   const remoteAudioRef = useRef<HTMLAudioElement>(null)
   const activeIdRef = useRef(activeId)
   const isVisibleRef = useRef(isVisible)
-  isVisibleRef.current = isVisible
   const connectionRef = useRef<ConnectionState>(connection)
   const conversationsRef = useRef(conversations)
+  const onIncomingMessageRef = useRef(onIncomingMessage)
   const callStateRef = useRef<CallState>(callState)
   const callSignalHandlerRef = useRef<(event: CallSignalEvent) => Promise<void>>(async () => {})
   const finishCallRef = useRef<() => void>(() => {})
@@ -76,6 +93,9 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([])
   const appliedInitialConversationIdRef = useRef<string | null>(null)
   const refreshTimerRef = useRef<number | null>(null)
+
+  isVisibleRef.current = isVisible
+  onIncomingMessageRef.current = onIncomingMessage
 
   const refreshConversations = useCallback(async () => {
     try {
@@ -438,6 +458,19 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
             return
           }
 
+          if (event.type === 'contact-approved') {
+            setConversations((current) => current.map((item) => item.id === event.conversationId
+              ? { ...item, sellerContactApproved: true }
+              : item))
+            setError('')
+            return
+          }
+
+          if (event.type === 'sale-confirmed') {
+            void refreshConversations()
+            return
+          }
+
           if (event.type !== 'message') {
             void callSignalHandlerRef.current(event).catch((callError: unknown) => {
               console.error('Không thể thiết lập cuộc gọi.', callError)
@@ -461,6 +494,16 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
             }
             return { ...current, [event.message.conversationId]: [...threadMessages, event.message] }
           })
+          if (event.message.senderId !== String(user.id)
+            && !(document.visibilityState === 'visible'
+              && isVisibleRef.current
+              && event.message.conversationId === activeIdRef.current)) {
+            onIncomingMessageRef.current({
+              senderName: event.message.senderName,
+              content: event.message.content,
+              conversationId: event.message.conversationId,
+            })
+          }
           void refreshConversations()
           if (event.message.conversationId === activeIdRef.current
             && (isVisibleRef.current || callStateRef.current.status !== 'idle')) {
@@ -511,7 +554,7 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
       }
       socketRef.current = null
     }
-  }, [api, refreshConversations])
+  }, [api, refreshConversations, user.id])
 
   useEffect(() => {
     if (!activeId || !shouldLoadMessages) {
@@ -541,33 +584,175 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
       ? 'Đang hoạt động'
       : formatLastActive(activePresence.lastActiveAt, presenceClock)
     : 'Đang cập nhật trạng thái...'
-  const messages = messagesByConversation[activeId] ?? []
+  const initialProductKey = initialProduct
+    ? `${initialProduct.id}:${initialProduct.listingId}:${initialProduct.updatedAt}`
+    : null
+  const openedProductOverride = initialProductKey !== dismissedInitialProductKey ? initialProduct : null
+  const activeListingId = activeChat
+    ? openedProductOverride?.id === activeId
+      ? openedProductOverride.listingId
+      : activeChat.listingId
+    : null
+  const messages = useMemo(() => messagesByConversation[activeId] ?? [], [activeId, messagesByConversation])
   const isLoadingMessages = Boolean(activeId && !loadedConversations[activeId])
+  const buyerMessageCount = activeChat
+    ? messages.filter((item) => item.productId === activeListingId
+      && item.senderId === (activeChat.currentUserIsSeller ? activeChat.participantId : String(user.id))
+      && (item.messageType === 'TEXT' || item.messageType === 'LOCATION' || item.messageType === 'IMAGE' || item.messageType === 'VIDEO')
+      && !isCallHistoryMessage(item)).length
+    : 0
+  const buyerMessageLimitReached = Boolean(activeChat
+    && !activeChat.currentUserIsSeller
+    && !activeChat.sellerContactApproved
+    && buyerMessageCount >= 3)
+  const canSendMessage = Boolean(activeChat && !isLoadingMessages && !buyerMessageLimitReached)
+  const activeChatProduct = useMemo(
+    () => activeChat ? productFromConversation(activeChat) : null,
+    [activeChat],
+  )
+  const activeChatProductRef = useRef(activeChatProduct)
+  activeChatProductRef.current = activeChatProduct
+  const headerProduct = displayedProduct ?? activeChatProduct
+  const hasUnsentOpenedProduct = Boolean(
+    activeChat
+      && openedProductOverride?.id === activeId
+      && activeChat.listingId !== openedProductOverride.listingId
+      && activeChat.updatedAt === openedProductOverride.updatedAt,
+  )
+  const isDisplayingActiveConversationProduct = Boolean(
+    activeChat && !hasUnsentOpenedProduct && headerProduct?.id === activeChat.listingId,
+  )
   const visibleChats = conversations.filter((item) =>
     `${item.participantName} ${item.listingTitle}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')))
   const activeReviewStatus = reviewStatusConversationId === activeId ? reviewStatus : null
+  const messagesWithProductSwitches = useMemo(() => {
+    let previousProductId: string | null = null
+    return messages.map((chatMessage) => {
+      const isProductSwitch = Boolean(chatMessage.productId && chatMessage.productId !== previousProductId)
+      if (chatMessage.productId) previousProductId = chatMessage.productId
+      return { chatMessage, isProductSwitch }
+    })
+  }, [messages])
+
+  useEffect(() => {
+    const product = openedProductOverride?.id === activeId
+      && openedProductOverride
+      ? productFromConversation(openedProductOverride)
+      : activeChatProductRef.current
+    setDisplayedProduct(product)
+  }, [activeId, activeChat?.id, openedProductOverride])
+
+  useEffect(() => {
+    const container = messagesContainerRef.current
+    if (!container) return
+
+    const products = new Map<string, ChatProductContext>()
+    if (activeChatProduct) products.set(activeChatProduct.id, activeChatProduct)
+    if (openedProductOverride?.id === activeId) {
+      products.set(openedProductOverride.listingId, productFromConversation(openedProductOverride))
+    }
+    for (const chatMessage of messages) {
+      if (chatMessage.productId && chatMessage.productTitle) {
+        products.set(chatMessage.productId, {
+          id: chatMessage.productId,
+          title: chatMessage.productTitle,
+          image: chatMessage.productImage ?? '',
+          price: chatMessage.productPrice ?? 0,
+          giveaway: chatMessage.productGiveaway,
+        })
+      }
+    }
+
+    const updateProductAtViewportTop = () => {
+      const bounds = container.getBoundingClientRect()
+      const isAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 24
+      const lastMessageProductId = [...messages].reverse().find((item) => item.productId)?.productId
+      const isUnsentOpenedProduct = isAtBottom
+        && hasUnsentOpenedProduct
+        && openedProductOverride?.id === activeId
+        && activeChatProduct
+        && lastMessageProductId !== openedProductOverride.listingId
+      if (isUnsentOpenedProduct && openedProductOverride) {
+        setDisplayedProduct(productFromConversation(openedProductOverride))
+        return
+      }
+      const messageElements = Array.from(container.querySelectorAll<HTMLElement>('[data-product-id]'))
+      const visibleMessage = isAtBottom
+        ? messageElements[messageElements.length - 1]
+        : messageElements.find((element) => {
+            const elementBounds = element.getBoundingClientRect()
+            return elementBounds.bottom > bounds.top + 16 && elementBounds.top < bounds.bottom
+          })
+      const productId = visibleMessage?.dataset.productId
+      const product = productId ? products.get(productId) : undefined
+      if (product) {
+        setDisplayedProduct(product)
+        return
+      }
+
+      const topLine = bounds.top + 16
+      const topMessage = messageElements
+        .find((element) => {
+          const elementBounds = element.getBoundingClientRect()
+          return elementBounds.bottom > topLine && elementBounds.top < bounds.bottom
+        })
+      const topProductId = topMessage?.dataset.productId
+      const topProduct = topProductId ? products.get(topProductId) : undefined
+      if (topProduct) setDisplayedProduct(topProduct)
+    }
+
+    const observer = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(updateProductAtViewportTop, {
+          root: container,
+          rootMargin: '-16px 0px -75% 0px',
+          threshold: 0,
+        })
+      : null
+    container.querySelectorAll<HTMLElement>('[data-product-id]').forEach((element) => observer?.observe(element))
+    container.addEventListener('scroll', updateProductAtViewportTop, { passive: true })
+    updateProductAtViewportTop()
+
+    return () => {
+      observer?.disconnect()
+      container.removeEventListener('scroll', updateProductAtViewportTop)
+    }
+  }, [activeId, activeChat, activeChatProduct, hasUnsentOpenedProduct, openedProductOverride, messages])
 
   useEffect(() => {
     let active = true
     if (!isVisible || !activeChat?.saleConfirmed) return
 
     const conversationId = activeChat.id
+    let pollingTimer: number | undefined
+    let deadlineTimer: number | undefined
     async function refreshReviewStatus() {
       try {
         const status = await api.getChatReviewStatus(conversationId)
         if (active) {
           setReviewStatus(status)
           setReviewStatusConversationId(conversationId)
+          if (deadlineTimer) window.clearTimeout(deadlineTimer)
+          const reviewDeadline = status.reviewDeadline ? Date.parse(status.reviewDeadline) : Number.NaN
+          if (status.eligible && Number.isFinite(reviewDeadline)) {
+            deadlineTimer = window.setTimeout(
+              () => { void refreshReviewStatus() },
+              Math.max(0, reviewDeadline - Date.now()) + 25,
+            )
+          } else if (pollingTimer) {
+            window.clearInterval(pollingTimer)
+            pollingTimer = undefined
+          }
         }
       } catch (loadError) {
         if (active) setReviewError(loadError instanceof Error ? loadError.message : 'Không thể tải trạng thái đánh giá.')
       }
     }
     void refreshReviewStatus()
-    const timer = window.setInterval(() => { void refreshReviewStatus() }, 15_000)
+    pollingTimer = window.setInterval(() => { void refreshReviewStatus() }, 15_000)
     return () => {
       active = false
-      window.clearInterval(timer)
+      if (pollingTimer) window.clearInterval(pollingTimer)
+      if (deadlineTimer) window.clearTimeout(deadlineTimer)
     }
   }, [activeChat?.id, activeChat?.saleConfirmed, api, isVisible])
 
@@ -652,6 +837,27 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
     if (sendChatPayload(activeChat.id, { content, messageType: 'TEXT' })) setMessage('')
   }
 
+  async function sendMediaFile(file: File | undefined) {
+    if (!file || !activeChat) return
+    setMediaError('')
+    setIsUploadingMedia(true)
+    try {
+      const media = await uploadChatMediaToCloudinary(file)
+      if (!sendChatPayload(activeChat.id, {
+        content: media.mediaType === 'IMAGE' ? 'Đã gửi ảnh' : 'Đã gửi video',
+        messageType: media.mediaType,
+        mediaUrl: media.url,
+      })) {
+        setMediaError('Không thể gửi media. Vui lòng thử lại.')
+      }
+    } catch (uploadError) {
+      console.error('Không thể tải media lên Cloudinary.', uploadError)
+      setMediaError(uploadError instanceof Error ? uploadError.message : 'Không thể tải media lên.')
+    } finally {
+      setIsUploadingMedia(false)
+    }
+  }
+
   function sendChatPayload(conversationId: string, payload: Record<string, unknown>): boolean {
     const socket = socketRef.current
     if (!socket || socket.readyState !== WebSocket.OPEN || connectionRef.current !== 'connected') {
@@ -667,6 +873,17 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
       setError('Không thể gửi tin nhắn lúc này. Vui lòng thử lại.')
       return false
     }
+  }
+
+  function approveContact() {
+    const socket = socketRef.current
+    if (!activeChat || !activeChat.currentUserIsSeller) return
+    if (!socket || socket.readyState !== WebSocket.OPEN || connectionRef.current !== 'connected') {
+      setError('Đang kết nối lại hộp thư. Vui lòng thử xác nhận lại sau giây lát.')
+      return
+    }
+    socket.send(JSON.stringify({ type: 'contact-approve', conversationId: activeChat.id }))
+    setError('')
   }
 
   async function startCall(callType: CallType) {
@@ -969,6 +1186,7 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   }
 
   function selectConversation(conversationId: string) {
+    if (initialProductKey) setDismissedInitialProductKey(initialProductKey)
     setReviewRating(5)
     setReviewTags([])
     setReviewComment('')
@@ -980,9 +1198,17 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
   useEffect(() => {
     const messagesContainer = messagesContainerRef.current
     if (messagesContainer) {
+      messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'auto' })
+      isAtBottomRef.current = true
+    }
+  }, [activeId])
+
+  useEffect(() => {
+    const messagesContainer = messagesContainerRef.current
+    if (messagesContainer && isAtBottomRef.current) {
       messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' })
     }
-  }, [activeId, messages.length])
+  }, [messages.length])
 
   return (
     <div className="inbox-page">
@@ -1015,23 +1241,54 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
             <>
               <header className="chat-header">
                 <button className="chat-back" aria-label="Đóng cuộc trò chuyện" onClick={() => setActiveId('')}><ArrowLeft size={18} /></button>
-                <span className="avatar avatar-tone-green">{activeChat.participantInitials}</span>
-                <span className="chat-person"><strong>{activeChat.participantName}</strong><small className={activePresence?.online ? 'chat-presence-online' : 'chat-presence-offline'}>{presenceLabel}</small></span>
+                <button className="chat-profile-link" type="button" onClick={() => onOpenProfile(activeChat.participantId)} aria-label={`Xem hồ sơ ${activeChat.participantName}`}>
+                  <span className="avatar avatar-tone-green">{activeChat.participantInitials}</span>
+                  <span className="chat-person"><strong>{activeChat.participantName}</strong><small className={activePresence?.online ? 'chat-presence-online' : 'chat-presence-offline'}>{presenceLabel}</small></span>
+                </button>
                 <div className="chat-header-actions">
-                  <button type="button" aria-label="Gọi thoại" title="Gọi thoại" onClick={() => startCallSafely('audio')} disabled={connection !== 'connected' || callState.status !== 'idle'}>
+                  <button type="button" aria-label="Gọi thoại" title={activeChat.sellerContactApproved ? 'Gọi thoại' : 'Chờ người bán xác nhận liên hệ'} onClick={() => startCallSafely('audio')} disabled={connection !== 'connected' || callState.status !== 'idle' || !activeChat.sellerContactApproved}>
                     <Phone size={17} />
                   </button>
-                  <button type="button" aria-label="Gọi video" title="Gọi video" onClick={() => startCallSafely('video')} disabled={connection !== 'connected' || callState.status !== 'idle'}>
+                  <button type="button" aria-label="Gọi video" title={activeChat.sellerContactApproved ? 'Gọi video' : 'Chờ người bán xác nhận liên hệ'} onClick={() => startCallSafely('video')} disabled={connection !== 'connected' || callState.status !== 'idle' || !activeChat.sellerContactApproved}>
                     <Video size={18} />
                   </button>
+                  <ReportButton
+                    api={api}
+                    currentUserId={String(user.id)}
+                    onRequireAuth={() => {}}
+                    className="chat-report-button"
+                    context={{
+                      sourceType: 'CHAT',
+                      label: 'Báo cáo người dùng từ cuộc trò chuyện',
+                      reportedUserId: Number(activeChat.participantId),
+                      chatRoomId: Number(activeChat.id),
+                    }}
+                  />
                 </div>
               </header>
-              <button className="chat-product-card" onClick={() => onOpenListing(activeChat.listingId)}>
-                <img src={activeChat.listingImage} alt={activeChat.listingTitle} />
-                <span><small>ĐANG TRAO ĐỔI</small><strong>{activeChat.listingTitle}</strong><b>{formatPrice(activeChat.price, activeChat.giveaway)}</b></span>
+              {!activeChat.sellerContactApproved && (
+                <div className="chat-contact-approval">
+                  <div>
+                    <strong>{activeChat.currentUserIsSeller ? 'Xác nhận yêu cầu liên hệ' : 'Đang chờ người bán xác nhận'}</strong>
+                    <small>{activeChat.currentUserIsSeller
+                      ? 'Chấp nhận yêu cầu để hai bên có thể gọi điện cho nhau.'
+                      : buyerMessageLimitReached
+                        ? 'Bạn đã gửi tối đa 3 tin nhắn. Hãy đợi người bán xác nhận để tiếp tục nhắn tin và gọi điện.'
+                        : 'Bạn có thể gửi tối đa 3 tin nhắn trước khi người bán xác nhận muốn liên hệ.'}</small>
+                  </div>
+                  {activeChat.currentUserIsSeller && (
+                    <button type="button" className="button-primary" onClick={approveContact} disabled={connection !== 'connected'}>
+                      Xác nhận muốn nhắn với người này
+                    </button>
+                  )}
+                </div>
+              )}
+              {headerProduct && <button className="chat-product-card" key={headerProduct.id} onClick={() => onOpenListing(headerProduct.id)}>
+                <img src={headerProduct.image} alt={headerProduct.title} />
+                <span><small>ĐANG TRAO ĐỔI</small><strong>{headerProduct.title}</strong><b>{formatPrice(headerProduct.price, headerProduct.giveaway)}</b></span>
                 <span className="chat-product-link">Xem tin <ExternalLink size={12} /></span>
-              </button>
-              {activeChat.currentUserIsSeller && !activeChat.saleConfirmed && !activeChat.listingSold && (
+              </button>}
+              {isDisplayingActiveConversationProduct && activeChat.currentUserIsSeller && !activeChat.saleConfirmed && !activeChat.listingSold && (
                 <div className="chat-sale-confirm">
                   <div><strong>Đã giao dịch với người mua này?</strong><small>Xác nhận ngay trong cuộc trò chuyện để hai bên có thể đánh giá đúng giao dịch.</small></div>
                   <button type="button" className="button-primary" onClick={() => void confirmSaleInConversation()} disabled={isConfirmingSale}>
@@ -1039,10 +1296,10 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                   </button>
                 </div>
               )}
-              {activeChat.listingSold && !activeChat.saleConfirmed && (
+              {isDisplayingActiveConversationProduct && activeChat.listingSold && !activeChat.saleConfirmed && (
                 <p className="chat-sale-notice">Tin này đã được bán trong một giao dịch khác. Đánh giá chỉ mở trong cuộc trò chuyện được xác nhận đã bán.</p>
               )}
-              {activeChat.saleConfirmed && (
+              {isDisplayingActiveConversationProduct && activeChat.saleConfirmed && (
                 <section className="chat-review-panel" aria-label="Đánh giá giao dịch">
                   <div className="chat-review-heading">
                     <div><span className="section-eyebrow">GIAO DỊCH ĐÃ XÁC NHẬN</span><h3>Đánh giá {activeChat.currentUserIsSeller ? 'người mua' : 'người bán'}</h3></div>
@@ -1054,11 +1311,15 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                     <p className="chat-review-hint" role="status">
                       {activeReviewStatus.publishedReviews.some((review) => review.reviewerId === String(user.id))
                         ? 'Đánh giá của bạn đã được công khai.'
-                        : 'Đánh giá của bạn đã được gửi và đang được ẩn. Đánh giá sẽ hiện khi cả hai bên hoàn tất hoặc sau 48 giờ.'}
+                        : 'Đánh giá của bạn đã được gửi và đang được ẩn. Đánh giá sẽ công khai sau 1 phút kể từ lúc xác nhận bán.'}
                     </p>
+                  )}
+                  {activeReviewStatus && !activeReviewStatus.eligible && !activeReviewStatus.ownReviewSubmitted && (
+                    <p className="chat-review-hint" role="status">Thời hạn 1 phút đã kết thúc. Bạn không thể gửi đánh giá nữa.</p>
                   )}
                   {activeReviewStatus?.eligible && !activeReviewStatus.ownReviewSubmitted && (
                     <form className="chat-review-form" onSubmit={(event) => void submitReview(event)}>
+                      <p className="chat-review-hint">Hai bên có 1 phút kể từ lúc xác nhận bán để đánh giá. Các đánh giá chỉ công khai khi hết thời gian.</p>
                       <fieldset className="chat-review-stars" aria-label="Chọn số sao">
                         <legend>Chấm điểm giao dịch</legend>
                         {[1, 2, 3, 4, 5].map((rating) => (
@@ -1111,45 +1372,90 @@ export function InboxPage({ api, user, initialConversationId, isVisible, onOpenL
                   )}
                 </section>
               )}
-              <div className="chat-messages" ref={messagesContainerRef} aria-live="polite">
+              <div
+                className="chat-messages"
+                ref={messagesContainerRef}
+                aria-live="polite"
+                onScroll={(event) => {
+                  const container = event.currentTarget
+                  isAtBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 24
+                }}
+              >
                 {isLoadingMessages && <p className="chat-list-status">Đang tải tin nhắn...</p>}
                 {!isLoadingMessages && messages.length === 0 && <p className="chat-empty-thread"><MessageCircle size={20} />Gửi lời chào để bắt đầu trao đổi về tin đăng này.</p>}
-                {messages.map((chatMessage) => (
-                  chatMessage.messageType === 'LOCATION'
-                    ? <LocationMessage key={chatMessage.id} message={chatMessage} isOwnMessage={chatMessage.senderId === String(user.id)} />
-                    : isCallHistoryMessage(chatMessage)
-                      ? <CallHistoryMessage
-                          key={chatMessage.id}
-                          message={chatMessage}
-                          isOwnMessage={chatMessage.senderId === String(user.id)}
-                          onCallBack={startCallSafely}
-                          disabled={connection !== 'connected' || callState.status !== 'idle'}
-                        />
-                    : <div className={`message-bubble ${chatMessage.senderId === String(user.id) ? 'message-outgoing' : 'message-incoming'}`} key={chatMessage.id}>
-                        {chatMessage.content}<small>{formatTime(chatMessage.sentAt)}</small>
+                {messagesWithProductSwitches.map(({ chatMessage, isProductSwitch }) => {
+                  const isOwnMessage = chatMessage.senderId === String(user.id)
+                  return (
+                    <div className="chat-message-group" key={chatMessage.id} data-product-id={chatMessage.productId ?? undefined}>
+                      {isProductSwitch && chatMessage.productTitle && (
+                        <div className="chat-product-divider" data-product-id={chatMessage.productId ?? undefined}>
+                          <span>Đang trao đổi về <strong>{chatMessage.productTitle}</strong></span>
+                        </div>
+                      )}
+                      <div className="chat-message-row">
+                        {chatMessage.messageType === 'LOCATION'
+                          ? <LocationMessage message={chatMessage} isOwnMessage={isOwnMessage} />
+                          : chatMessage.messageType === 'IMAGE'
+                            ? <div className={`message-bubble chat-media-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                <a href={chatMessage.mapUrl ?? undefined} target="_blank" rel="noreferrer" aria-label="Mở ảnh">
+                                  <img src={chatMessage.mapUrl ?? undefined} alt="Ảnh trao đổi trong cuộc trò chuyện" />
+                                </a>
+                                <small>{formatTime(chatMessage.sentAt)}</small>
+                              </div>
+                            : chatMessage.messageType === 'VIDEO'
+                              ? <div className={`message-bubble chat-media-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                  <video src={chatMessage.mapUrl ?? undefined} controls preload="metadata" aria-label="Video trao đổi trong cuộc trò chuyện" />
+                                  <small>{formatTime(chatMessage.sentAt)}</small>
+                                </div>
+                              : isCallHistoryMessage(chatMessage)
+                                ? <CallHistoryMessage
+                                    message={chatMessage}
+                                    isOwnMessage={isOwnMessage}
+                                    onCallBack={startCallSafely}
+                                    disabled={connection !== 'connected' || callState.status !== 'idle' || !activeChat.sellerContactApproved}
+                                  />
+                                : <div className={`message-bubble ${isOwnMessage ? 'message-outgoing' : 'message-incoming'}`}>
+                                    {chatMessage.content}<small>{formatTime(chatMessage.sentAt)}</small>
+                                  </div>}
                       </div>
-                ))}
+                    </div>
+                  )
+                })}
               </div>
               {isPinningLocation && (
                 <div className="chat-location-pin-panel">
                   <div className="chat-location-pin-heading"><MapPin size={16} /><strong>Ghim địa điểm trên Google Maps</strong><button type="button" aria-label="Đóng" onClick={() => setIsPinningLocation(false)}><X size={15} /></button></div>
                   <input maxLength={500} value={pinnedLocation} onChange={(event) => setPinnedLocation(event.target.value)} placeholder="Địa chỉ, tọa độ hoặc liên kết Google Maps" aria-label="Địa chỉ, tọa độ hoặc liên kết Google Maps" />
                   <small>Người nhận có thể mở ghim trực tiếp trên Google Maps.</small>
-                  <button type="button" className="button-primary" onClick={sendPinnedLocation} disabled={!pinnedLocation.trim() || connection !== 'connected'}>Gửi ghim vị trí</button>
+                  <button type="button" className="button-primary" onClick={sendPinnedLocation} disabled={!pinnedLocation.trim() || connection !== 'connected' || !canSendMessage}>Gửi ghim vị trí</button>
                 </div>
               )}
               {locationError && <p className="location-share-error" role="alert">{locationError}</p>}
+              {mediaError && <p className="location-share-error" role="alert">{mediaError}</p>}
               <form className="chat-compose" onSubmit={sendMessage}>
                 <div className="chat-compose-tools">
-                  <button type="button" aria-label="Chia sẻ vị trí hiện tại" title="Chia sẻ vị trí hiện tại" onClick={shareCurrentLocation} disabled={connection !== 'connected' || isSharingLocation}>
+                  <label className="chat-media-upload" title="Gửi ảnh hoặc video" aria-label="Gửi ảnh hoặc video">
+                    <ImagePlus size={18} />
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+                      disabled={isUploadingMedia || connection !== 'connected' || !canSendMessage}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0]
+                        event.currentTarget.value = ''
+                        void sendMediaFile(file)
+                      }}
+                    />
+                  </label>
+                  <button type="button" aria-label="Chia sẻ vị trí hiện tại" title="Chia sẻ vị trí hiện tại" onClick={shareCurrentLocation} disabled={connection !== 'connected' || isSharingLocation || !canSendMessage}>
                     <MapPin size={18} />
                   </button>
-                  <button type="button" aria-label="Ghim địa điểm Google Maps" title="Ghim địa điểm Google Maps" aria-expanded={isPinningLocation} onClick={() => { setIsPinningLocation((open) => !open); setLocationError('') }} disabled={connection !== 'connected'}>
-                    <Map size={18} />
+                  <button type="button" aria-label="Ghim địa điểm Google Maps" title="Ghim địa điểm Google Maps" aria-expanded={isPinningLocation} onClick={() => { setIsPinningLocation((open) => !open); setLocationError('') }} disabled={connection !== 'connected' || !canSendMessage}>
+                    <MapIcon size={18} />
                   </button>
                 </div>
-                <input maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Viết tin nhắn..." aria-label="Nội dung tin nhắn" />
-                <button className="send-message-button" type="submit" disabled={!message.trim() || connection !== 'connected'} aria-label="Gửi tin nhắn"><Send size={17} /></button>
+                <input maxLength={2000} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={buyerMessageLimitReached ? 'Đã đạt giới hạn 3 tin nhắn' : 'Viết tin nhắn...'} aria-label="Nội dung tin nhắn" disabled={!canSendMessage} />
+                <button className="send-message-button" type="submit" disabled={!message.trim() || connection !== 'connected' || !canSendMessage} aria-label="Gửi tin nhắn"><Send size={17} /></button>
               </form>
             </>
           ) : (
@@ -1241,6 +1547,16 @@ function formatCallDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+}
+
+function productFromConversation(conversation: ChatConversation): ChatProductContext {
+  return {
+    id: conversation.listingId,
+    title: conversation.listingTitle,
+    image: conversation.listingImage,
+    price: conversation.price,
+    giveaway: conversation.giveaway,
+  }
 }
 
 function isCallHistoryMessage(message: ChatMessage): boolean {

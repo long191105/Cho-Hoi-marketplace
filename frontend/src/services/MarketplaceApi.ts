@@ -19,6 +19,16 @@ export interface AuthUser {
   fullName: string
   email: string
   role: 'MEMBER' | 'ADMIN'
+  status: AdminUserStatus
+}
+
+export interface UserProfile {
+  id: number
+  fullName: string
+  avatarUrl: string | null
+  followerCount: number
+  following: boolean
+  currentUser: boolean
 }
 
 export interface AuthSession {
@@ -26,6 +36,97 @@ export interface AuthSession {
   tokenType: string
   expiresIn: number
   user: AuthUser
+}
+
+export interface AdminStats {
+  activeListings: number
+  pendingListings: number
+  users: number
+  openReports: number
+}
+
+export type AdminReportStatus = 'OPEN' | 'DISMISSED' | 'RESOLVED'
+export type AdminReportAction = 'DISMISS' | 'REMOVE_LISTING' | 'LOCK_USER'
+
+export interface AdminReport {
+  id: number
+  reporterName: string
+  listingId: string
+  listingTitle: string
+  sellerName: string
+  reason: string
+  status: AdminReportStatus
+  createdAt: string
+}
+
+export type AdminUserReportStatus = 'PENDING' | 'REVIEWED' | 'INVESTIGATING' | 'RESOLVED' | 'REJECTED' | 'CLEARED'
+
+export interface AdminUserReport {
+  id: number
+  reporterId: number
+  reporterName: string
+  reportedUserId: number
+  reportedUserName: string
+  reportedUserFlagged: boolean
+  sourceType: UserReportSourceType
+  postId: number | null
+  postTitle: string | null
+  chatRoomId: number | null
+  reason: UserReportReason
+  description: string
+  evidenceUrls: string[]
+  status: AdminUserReportStatus
+  resolutionReason: string | null
+  createdAt: string
+}
+
+export type AdminUserStatus = 'ACTIVE' | 'LOCKED'
+
+export interface AdminUser {
+  id: number
+  fullName: string
+  email: string
+  role: 'MEMBER' | 'ADMIN'
+  status: AdminUserStatus
+  listingCount: number
+  isFlagged: boolean
+  createdAt: string
+}
+
+export type UserReportReason = 'SCAM' | 'PROHIBITED_ITEM' | 'HARASSMENT' | 'SPAM' | 'OTHER'
+export type UserReportSourceType = 'CHAT' | 'PROFILE' | 'POST'
+
+export interface CreateUserReportRequest {
+  reportedUserId: number
+  sourceType: UserReportSourceType
+  postId?: number
+  chatRoomId?: number
+  reason: UserReportReason
+  description: string
+  evidenceUrls: string[]
+}
+
+export interface AdminCategory {
+  id: number
+  name: string
+  slug: string
+}
+
+export type UserNotificationType = 'LISTING_APPROVED' | 'LISTING_REJECTED' | 'NEW_MESSAGE' | 'REPORT_STATUS' | 'ACCOUNT_STATUS'
+
+export interface UserNotification {
+  id: number
+  type: UserNotificationType
+  title: string
+  detail: string
+  targetId: string
+  createdAt: string
+  read: boolean
+}
+
+export interface NotificationFeed {
+  notifications: UserNotification[]
+  unreadCount: number
 }
 
 export interface ChatConversation {
@@ -42,6 +143,7 @@ export interface ChatConversation {
   updatedAt: string
   unreadCount: number
   currentUserIsSeller: boolean
+  sellerContactApproved: boolean
   saleConfirmed: boolean
   listingSold: boolean
 }
@@ -63,6 +165,7 @@ export interface ChatReviewStatus {
   ownReviewSubmitted: boolean
   ownReview: ChatReview | null
   publishedReviews: ChatReview[]
+  reviewDeadline: string | null
 }
 
 export interface ChatMessage {
@@ -71,10 +174,15 @@ export interface ChatMessage {
   senderId: string
   senderName: string
   content: string
-  messageType: 'TEXT' | 'LOCATION' | 'MISSED_CALL' | 'CALL'
+  messageType: 'TEXT' | 'LOCATION' | 'IMAGE' | 'VIDEO' | 'MISSED_CALL' | 'CALL'
   latitude: number | null
   longitude: number | null
   mapUrl: string | null
+  productId: string | null
+  productTitle: string | null
+  productImage: string | null
+  productPrice: number | null
+  productGiveaway: boolean
   sentAt: string
 }
 
@@ -84,6 +192,8 @@ export type ChatSocketEvent =
   | { type: 'authenticated' }
   | { type: 'presence'; userId: string; online: boolean; lastActiveAt: string | null }
   | { type: 'message'; message: ChatMessage }
+  | { type: 'contact-approved'; conversationId: string }
+  | { type: 'sale-confirmed'; conversationId: string }
   | { type: 'call-invite'; conversationId: string; senderId: string; callType: CallType }
   | { type: 'call-contacting' | 'call-ringing'; conversationId: string; senderId: string }
   | { type: 'call-accept' | 'call-decline' | 'call-end'; conversationId: string; senderId: string }
@@ -134,7 +244,8 @@ export interface ListingFormDraft {
   condition: 'NEW' | 'USED'
   location: string
   fullLocation?: string
-  districtCode: string
+  provinceCode?: string
+  districtCode?: string
   wardCode: string
   detailAddress: string
   phone: string
@@ -146,8 +257,17 @@ export interface ListingFormDraft {
   activeStep: number
 }
 
+export interface GenerateDescriptionRequest {
+  title: string
+  category: string
+  price: number | null
+  location: string
+  attributes: Record<string, string>
+}
+
 interface PageResponse<T> {
   content: T[]
+  totalPages: number
 }
 
 export class MarketplaceApi {
@@ -156,14 +276,121 @@ export class MarketplaceApi {
     return response.content.map((listing) => new Listing(listing))
   }
 
+  async getListing(id: string): Promise<Listing> {
+    const response = await this.request<ListingData>(`/listings/${encodeURIComponent(id)}`)
+    return new Listing(response)
+  }
+
   async listMyListings(): Promise<Listing[]> {
     const response = await this.request<PageResponse<ListingData>>('/listings/mine?page=0&size=100')
     return response.content.map((listing) => new Listing(listing))
   }
 
   async listPendingListings(): Promise<Listing[]> {
-    const response = await this.request<PageResponse<ListingData>>('/admin/listings?status=PENDING&page=0&size=100')
-    return response.content.map((listing) => new Listing(listing))
+    return this.listAdminListings('PENDING')
+  }
+
+  async listAdminListings(status: ListingStatus): Promise<Listing[]> {
+    const listings: Listing[] = []
+    let totalPages = 1
+    for (let page = 0; page < totalPages; page += 1) {
+      const params = new URLSearchParams({ status, page: String(page), size: '100' })
+      const response = await this.request<PageResponse<ListingData>>(`/admin/listings?${params.toString()}`)
+      listings.push(...response.content.map((listing) => new Listing(listing)))
+      totalPages = response.totalPages
+    }
+    return listings
+  }
+
+  async listAdminUsers(): Promise<AdminUser[]> {
+    const users: AdminUser[] = []
+    let totalPages = 1
+    for (let page = 0; page < totalPages; page += 1) {
+      const params = new URLSearchParams({ page: String(page), size: '100' })
+      const response = await this.request<PageResponse<AdminUser>>(`/admin/users?${params.toString()}`)
+      users.push(...response.content)
+      totalPages = response.totalPages
+    }
+    return users
+  }
+
+  async updateAdminUserStatus(id: number, status: AdminUserStatus): Promise<AdminUser> {
+    return this.request<AdminUser>(`/admin/users/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  }
+
+  async listAdminReports(): Promise<AdminReport[]> {
+    const reports: AdminReport[] = []
+    let totalPages = 1
+    for (let page = 0; page < totalPages; page += 1) {
+      const params = new URLSearchParams({ page: String(page), size: '100' })
+      const response = await this.request<PageResponse<AdminReport>>(`/admin/reports?${params.toString()}`)
+      reports.push(...response.content)
+      totalPages = response.totalPages
+    }
+    return reports
+  }
+
+  async processAdminReport(id: number, action: AdminReportAction): Promise<AdminReport> {
+    return this.request<AdminReport>(`/admin/reports/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action }),
+    })
+  }
+
+  async listAdminUserReports(): Promise<AdminUserReport[]> {
+    const reports: AdminUserReport[] = []
+    let totalPages = 1
+    for (let page = 0; page < totalPages; page += 1) {
+      const params = new URLSearchParams({ page: String(page), size: '100' })
+      const response = await this.request<PageResponse<AdminUserReport>>(`/admin/user-reports?${params.toString()}`)
+      reports.push(...response.content)
+      totalPages = response.totalPages
+    }
+    return reports
+  }
+
+  async updateAdminUserReportStatus(id: number, status: AdminUserReportStatus, reason?: string): Promise<AdminUserReport> {
+    return this.request<AdminUserReport>(`/admin/user-reports/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, ...(reason ? { reason } : {}) }),
+    })
+  }
+
+  async submitListingReport(listingId: string, reason: string): Promise<void> {
+    await this.request<void>('/reports', {
+      method: 'POST',
+      body: JSON.stringify({ listingId: Number(listingId), reason }),
+    })
+  }
+
+  async submitUserReport(report: CreateUserReportRequest): Promise<void> {
+    await this.request<void>('/reports', {
+      method: 'POST',
+      body: JSON.stringify(report),
+    }, false)
+  }
+
+  async getAdminStats(from: string, to: string): Promise<AdminStats> {
+    const params = new URLSearchParams({ from, to })
+    return this.request<AdminStats>(`/admin/stats?${params.toString()}`)
+  }
+
+  async listAdminCategories(): Promise<AdminCategory[]> {
+    return this.request<AdminCategory[]>('/admin/categories')
+  }
+
+  async listCategories(): Promise<AdminCategory[]> {
+    return this.request<AdminCategory[]>('/categories')
+  }
+
+  async createAdminCategory(name: string): Promise<AdminCategory> {
+    return this.request<AdminCategory>('/admin/categories', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    })
   }
 
   async createListing(draft: ListingDraft): Promise<Listing> {
@@ -194,6 +421,14 @@ export class MarketplaceApi {
     return new Listing(response)
   }
 
+  async generateDescription(data: GenerateDescriptionRequest): Promise<string> {
+    const response = await this.request<{ description: string }>('/generate-description', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+    return response.description
+  }
+
   async getListingDraft(): Promise<ListingFormDraft | null> {
     const response = await this.request<ListingFormDraft | null>('/listings/draft')
     return response ?? null
@@ -218,6 +453,10 @@ export class MarketplaceApi {
     return new Listing(response)
   }
 
+  async deleteListing(id: string): Promise<void> {
+    await this.request<void>(`/listings/${encodeURIComponent(id)}`, { method: 'DELETE' }, false)
+  }
+
   async getSellerPhone(id: string): Promise<string> {
     const response = await this.request<{ phone: string }>(`/listings/${encodeURIComponent(id)}/phone`)
     return response.phone
@@ -236,6 +475,18 @@ export class MarketplaceApi {
     return response.map((listing) => new Listing(listing))
   }
 
+  async listNotifications(): Promise<NotificationFeed> {
+    return this.request<NotificationFeed>('/notifications')
+  }
+
+  async markNotificationRead(id: number): Promise<void> {
+    await this.request<void>(`/notifications/${id}/read`, { method: 'PATCH' }, false)
+  }
+
+  async markAllNotificationsRead(): Promise<void> {
+    await this.request<void>('/notifications/read-all', { method: 'PATCH' }, false)
+  }
+
   async toggleFavorite(id: string, save: boolean): Promise<void> {
     await this.request<void>(`/favorites/${encodeURIComponent(id)}`, { method: save ? 'POST' : 'DELETE' }, false)
   }
@@ -244,6 +495,13 @@ export class MarketplaceApi {
     return this.request<AuthSession>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
+    })
+  }
+
+  async loginWithGoogle(credential: string): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
     })
   }
 
@@ -270,6 +528,25 @@ export class MarketplaceApi {
 
   async getCurrentUser(): Promise<AuthUser> {
     return this.request<AuthUser>('/auth/me')
+  }
+
+  async getUserProfile(id: string): Promise<UserProfile> {
+    return this.request<UserProfile>(`/users/${encodeURIComponent(id)}/profile`)
+  }
+
+  async updateUserAvatar(id: string, avatarUrl: string): Promise<UserProfile> {
+    return this.request<UserProfile>(`/users/${encodeURIComponent(id)}/avatar`, {
+      method: 'PUT',
+      body: JSON.stringify({ avatarUrl }),
+    })
+  }
+
+  async followUser(id: string): Promise<UserProfile> {
+    return this.request<UserProfile>(`/users/${encodeURIComponent(id)}/follow`, { method: 'PUT' })
+  }
+
+  async unfollowUser(id: string): Promise<UserProfile> {
+    return this.request<UserProfile>(`/users/${encodeURIComponent(id)}/follow`, { method: 'DELETE' })
   }
 
   async listChatConversations(): Promise<ChatConversation[]> {
@@ -330,6 +607,8 @@ export class MarketplaceApi {
           || (payload.type === 'presence' && payload.userId && typeof payload.online === 'boolean'
             && (payload.lastActiveAt === null || typeof payload.lastActiveAt === 'string'))
           || (payload.type === 'message' && payload.message?.conversationId && payload.message.id)
+          || (payload.type === 'contact-approved' && typeof payload.conversationId === 'string')
+          || (payload.type === 'sale-confirmed' && typeof payload.conversationId === 'string')
           || (isCallSocketEvent(payload) && payload.conversationId
             && (payload.type === 'call-error' ? payload.message : payload.senderId))) {
           onEvent(payload)

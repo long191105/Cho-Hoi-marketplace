@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { MarketplaceLayout, type AppView } from './components/MarketplaceLayout'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
@@ -12,38 +12,167 @@ import { NotificationsPage } from './pages/NotificationsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { SearchPage } from './pages/SearchPage'
 import { SellPage } from './pages/SellPage'
+import { BuyingGuidePage } from './pages/BuyingGuidePage'
+import { SafetyPolicyPage } from './pages/SafetyPolicyPage'
 import type { Listing, ListingData, ListingStatus } from './domain/Listing'
-import { MarketplaceApi, MarketplaceApiError, type AuthSession, type AuthUser, type ListingFormDraft } from './services/MarketplaceApi'
+import { MarketplaceApi, MarketplaceApiError, type AdminCategory, type AdminReport, type AdminReportAction, type AdminStats, type AdminUserReport, type AdminUserReportStatus, type AdminUserStatus, type AuthSession, type AuthUser, type ChatConversation, type ListingFormDraft, type UserNotification } from './services/MarketplaceApi'
 import { MarketplaceService } from './services/MarketplaceService'
+import { categories, categoriesForNames } from './data/categories'
 
 const api = new MarketplaceApi()
+async function authenticateWithGoogle(idToken: string) {
+  return api.loginWithGoogle(idToken)
+}
+
 const authenticationRequiredViews: AppView[] = ['sell', 'my-listings', 'messages', 'notifications', 'check-in']
+const appNavigationKey = 'chohoiNavigation'
+
+interface AppNavigationEntry {
+  view: AppView
+  selectedId: string | null
+  selectedConversationId: string | null
+  previousView: AppView
+  sellReturnView: AppView
+  depth: number
+}
+
+interface NavigationOptions {
+  historyMode?: 'push' | 'replace'
+  selectedId?: string | null
+  selectedConversationId?: string | null
+  previousView?: AppView
+  sellReturnView?: AppView
+}
+
+interface ChatToast {
+  id: number
+  senderName: string
+  content: string
+  conversationId: string
+  phase: 'entering' | 'leaving'
+}
+
+function isAppView(value: unknown): value is AppView {
+  return value === 'home' || value === 'search' || value === 'detail' || value === 'sell'
+    || value === 'my-listings' || value === 'favorites' || value === 'messages'
+    || value === 'notifications' || value === 'profile' || value === 'check-in'
+    || value === 'buying-guide' || value === 'safety-policy' || value === 'auth'
+}
+
+function readAppNavigationEntry(state: unknown): AppNavigationEntry | null {
+  if (typeof state !== 'object' || state === null || Array.isArray(state)) return null
+  const value = (state as Record<string, unknown>)[appNavigationKey]
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  const entry = value as Record<string, unknown>
+  if (!isAppView(entry.view)) return null
+
+  return {
+    view: entry.view,
+    selectedId: typeof entry.selectedId === 'string' ? entry.selectedId : null,
+    selectedConversationId: typeof entry.selectedConversationId === 'string' ? entry.selectedConversationId : null,
+    previousView: isAppView(entry.previousView) ? entry.previousView : 'home',
+    sellReturnView: isAppView(entry.sellReturnView) ? entry.sellReturnView : 'home',
+    depth: typeof entry.depth === 'number' && Number.isInteger(entry.depth) && entry.depth >= 0 ? entry.depth : 0,
+  }
+}
+
+function withAppNavigationEntry(entry: AppNavigationEntry): Record<string, unknown> {
+  const state = window.history.state
+  const stateRecord = typeof state === 'object' && state !== null && !Array.isArray(state)
+    ? state as Record<string, unknown>
+    : {}
+  return { ...stateRecord, [appNavigationKey]: entry }
+}
+
+function readListingIdFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/tin\/([^/]+)\/?$/)
+  if (!match) return null
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return null
+  }
+}
 
 export function App() {
   const [service] = useState(() => new MarketplaceService())
+  const [categoryOptions, setCategoryOptions] = useState(categories)
+  const initialListingId = readListingIdFromPath(window.location.pathname)
+  const initialNavigationEntry = readAppNavigationEntry(window.history.state)
   const loadListingDraft = useCallback(() => api.getListingDraft(), [])
   const saveListingDraft = useCallback((draft: ListingFormDraft) => api.saveListingDraft(draft), [])
   const deleteListingDraft = useCallback(() => api.deleteListingDraft(), [])
+  const loadAdminStats = useCallback((from: string, to: string): Promise<AdminStats> => api.getAdminStats(from, to), [])
+  const loadAdminUsers = useCallback(() => api.listAdminUsers(), [])
+  const updateAdminUserStatus = useCallback((id: number, status: AdminUserStatus) => api.updateAdminUserStatus(id, status), [])
+  const loadAdminReports = useCallback(() => api.listAdminReports(), [])
+  const processAdminReport = useCallback((id: number, action: AdminReportAction): Promise<AdminReport> => api.processAdminReport(id, action), [])
+  const loadAdminUserReports = useCallback(() => api.listAdminUserReports(), [])
+  const updateAdminUserReportStatus = useCallback((id: number, status: AdminUserReportStatus, reason?: string): Promise<AdminUserReport> => api.updateAdminUserReportStatus(id, status, reason), [])
+  const loadAdminCategories = useCallback(() => api.listAdminCategories(), [])
+  const createAdminCategory = useCallback(async (name: string): Promise<AdminCategory> => {
+    const createdCategory = await api.createAdminCategory(name)
+    setCategoryOptions((current) => categoriesForNames([...current.map((category) => category.name), createdCategory.name]))
+    return createdCategory
+  }, [])
   const [listings, setListings] = useState<Listing[]>(() => service.getListings())
   const [savedIds, setSavedIds] = useState<string[]>(() => service.getFavorites())
+  const [favoriteListings, setFavoriteListings] = useState<Listing[]>(() => {
+    const saved = new Set(service.getFavorites())
+    return service.getListings().filter((listing) => saved.has(listing.id))
+  })
   const [user, setUser] = useState<AuthUser | null>(() => api.readSession()?.user ?? null)
   const [apiState, setApiState] = useState<'connecting' | 'connected' | 'offline'>('connecting')
   const [apiError, setApiError] = useState('')
-  const [view, setView] = useState<AppView>('home')
-  const [sellReturnView, setSellReturnView] = useState<AppView>('home')
+  const [view, setView] = useState<AppView>(initialListingId ? 'detail' : initialNavigationEntry?.view ?? 'home')
+  const [sellReturnView, setSellReturnView] = useState<AppView>(initialNavigationEntry?.sellReturnView ?? 'home')
+  const [isEditingSavedDraft, setIsEditingSavedDraft] = useState(false)
+  const [sellFormInstance, setSellFormInstance] = useState(0)
   const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.pathname.replace(/\/+$/, '') === '/admin')
-  const [previousView, setPreviousView] = useState<AppView>('home')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
+  const [previousView, setPreviousView] = useState<AppView>(initialListingId ? 'home' : initialNavigationEntry?.previousView ?? 'home')
+  const [selectedId, setSelectedId] = useState<string | null>(initialListingId ?? initialNavigationEntry?.selectedId ?? null)
+  const [selectedListingSnapshot, setSelectedListingSnapshot] = useState<Listing | null>(null)
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialListingId ? null : initialNavigationEntry?.selectedConversationId ?? null)
+  const [initialChatProduct, setInitialChatProduct] = useState<ChatConversation | null>(null)
   const [unreadMessageCount, setUnreadMessageCount] = useState(0)
+  const [notifications, setNotifications] = useState<UserNotification[]>([])
+  const [notificationUnreadCount, setNotificationUnreadCount] = useState(0)
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false)
+  const [notificationsError, setNotificationsError] = useState('')
+  const [notificationRetry, setNotificationRetry] = useState(0)
   const [query, setQuery] = useState('')
   const [location, setLocation] = useState('Toàn quốc')
   const [category, setCategory] = useState('Tất cả')
   const [notice, setNotice] = useState('')
+  const [chatToast, setChatToast] = useState<ChatToast | null>(null)
+  const chatToastSequenceRef = useRef(0)
+  const chatToastExitTimerRef = useRef<number | null>(null)
+  const chatToastRemoveTimerRef = useRef<number | null>(null)
   const [authNotice, setAuthNotice] = useState('')
   const updateUnreadMessageCount = useCallback((count: number) => setUnreadMessageCount(count), [])
+  const showIncomingChatToast = useCallback((notification: { senderName: string; content: string; conversationId: string }) => {
+    if (chatToastExitTimerRef.current !== null) window.clearTimeout(chatToastExitTimerRef.current)
+    if (chatToastRemoveTimerRef.current !== null) window.clearTimeout(chatToastRemoveTimerRef.current)
+    const id = ++chatToastSequenceRef.current
+    setChatToast({ ...notification, id, phase: 'entering' })
+    chatToastExitTimerRef.current = window.setTimeout(() => {
+      setChatToast((current) => current?.id === id ? { ...current, phase: 'leaving' } : current)
+    }, 4700)
+    chatToastRemoveTimerRef.current = window.setTimeout(() => {
+      setChatToast((current) => current?.id === id ? null : current)
+    }, 5000)
+  }, [])
 
   const selectedListing = listings.find((listing) => listing.id === selectedId)
+    ?? favoriteListings.find((listing) => listing.id === selectedId)
+    ?? (selectedListingSnapshot?.id === selectedId ? selectedListingSnapshot : undefined)
+  const activeFavoriteListings = favoriteListings.filter((listing) => listing.status === 'ACTIVE')
+  const activeCategoryCounts = new Map<string, number>()
+  for (const listing of listings) {
+    if (listing.status === 'ACTIVE') {
+      activeCategoryCounts.set(listing.category, (activeCategoryCounts.get(listing.category) ?? 0) + 1)
+    }
+  }
   const activeListings = listings.filter((listing) => {
     if (listing.status !== 'ACTIVE') return false
     if (category !== 'Tất cả' && listing.category !== category) return false
@@ -58,6 +187,33 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  useEffect(() => () => {
+    if (chatToastExitTimerRef.current !== null) window.clearTimeout(chatToastExitTimerRef.current)
+    if (chatToastRemoveTimerRef.current !== null) window.clearTimeout(chatToastRemoveTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (apiState !== 'connected') return
+
+    let active = true
+    async function refreshCategories() {
+      try {
+        const nextCategories = await api.listCategories()
+        if (active) setCategoryOptions(categoriesForNames(nextCategories.map((category) => category.name)))
+      } catch (error) {
+        if (!active) return
+        console.error('Không thể làm mới danh mục sản phẩm.', error)
+      }
+    }
+
+    void refreshCategories()
+    const interval = window.setInterval(() => void refreshCategories(), 30_000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [apiState])
+
   useEffect(() => {
     if (!authNotice) return
     const timer = window.setTimeout(() => setAuthNotice(''), 3500)
@@ -65,11 +221,61 @@ export function App() {
   }, [authNotice])
 
   useEffect(() => {
-    function syncAdminRoute() {
-      setIsAdminRoute(window.location.pathname.replace(/\/+$/, '') === '/admin')
+    const listingId = readListingIdFromPath(window.location.pathname)
+    const navigationEntry = readAppNavigationEntry(window.history.state)
+    if (listingId) {
+      const initialEntry: AppNavigationEntry = {
+        view: 'detail',
+        selectedId: listingId,
+        selectedConversationId: null,
+        previousView: 'home',
+        sellReturnView: 'home',
+        depth: 0,
+      }
+      window.history.replaceState(withAppNavigationEntry(initialEntry), '', window.location.href)
+    } else if (navigationEntry?.view === 'detail' && navigationEntry.selectedId) {
+      window.history.replaceState(
+        withAppNavigationEntry(navigationEntry),
+        '',
+        `/tin/${encodeURIComponent(navigationEntry.selectedId)}`,
+      )
+    } else if (!navigationEntry) {
+      const initialEntry: AppNavigationEntry = {
+        view: 'home',
+        selectedId: null,
+        selectedConversationId: null,
+        previousView: 'home',
+        sellReturnView: 'home',
+        depth: 0,
+      }
+      window.history.replaceState(withAppNavigationEntry(initialEntry), '', window.location.href)
     }
-    window.addEventListener('popstate', syncAdminRoute)
-    return () => window.removeEventListener('popstate', syncAdminRoute)
+
+    function restoreNavigation(event: PopStateEvent) {
+      const adminRoute = window.location.pathname.replace(/\/+$/, '') === '/admin'
+      const listingId = readListingIdFromPath(window.location.pathname)
+      setIsAdminRoute(adminRoute)
+      const entry = readAppNavigationEntry(event.state)
+      if (listingId || entry?.view !== 'messages') setInitialChatProduct(null)
+      if (!listingId && entry?.view === 'detail' && entry.selectedId) {
+        window.history.replaceState(
+          withAppNavigationEntry(entry),
+          '',
+          `/tin/${encodeURIComponent(entry.selectedId)}`,
+        )
+      }
+      if (!adminRoute) {
+        setView(listingId ? 'detail' : entry?.view ?? 'home')
+        setSelectedId(listingId ?? entry?.selectedId ?? null)
+        setSelectedConversationId(listingId ? null : entry?.selectedConversationId ?? null)
+        setPreviousView(listingId ? 'home' : entry?.previousView ?? 'home')
+        setSellReturnView(entry?.sellReturnView ?? 'home')
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    }
+
+    window.addEventListener('popstate', restoreNavigation)
+    return () => window.removeEventListener('popstate', restoreNavigation)
   }, [])
 
   useEffect(() => {
@@ -80,32 +286,44 @@ export function App() {
         let nextListings = publicListings
         let nextUser: AuthUser | null = null
         let nextSavedIds: string[] = []
+        let nextFavoriteListings: Listing[] = []
         const savedSession = api.readSession()
 
         if (savedSession) {
           try {
             nextUser = await api.getCurrentUser()
-            const [myListings, favorites, pending] = await Promise.all([
-              api.listMyListings(),
-              api.listFavorites(),
-              nextUser.role === 'ADMIN' ? api.listPendingListings() : Promise.resolve([]),
-            ])
-            nextListings = mergeListings(publicListings, myListings, pending)
-            nextSavedIds = favorites.map((listing) => listing.id)
+            if (nextUser.status === 'ACTIVE') {
+              const [myListings, favorites, active, pending] = await Promise.all([
+                api.listMyListings(),
+                api.listFavorites(),
+                nextUser.role === 'ADMIN' ? api.listAdminListings('ACTIVE') : Promise.resolve([]),
+                nextUser.role === 'ADMIN' ? api.listPendingListings() : Promise.resolve([]),
+              ])
+              nextListings = mergeListings(publicListings, myListings, active, pending)
+              nextFavoriteListings = favorites
+              nextSavedIds = favorites.map((listing) => listing.id)
+            } else if (active) {
+              setNotice('Tài khoản đang bị khóa. Bạn chỉ có thể xem nội dung công khai và thông báo.')
+            }
           } catch (error) {
-            if (!(error instanceof MarketplaceApiError) || error.status !== 401) {
+            if (error instanceof MarketplaceApiError && error.status === 423) {
+              nextUser = await api.getCurrentUser()
+              if (active) setNotice('Tài khoản đang bị khóa. Bạn chỉ có thể xem nội dung công khai và thông báo.')
+            } else if (error instanceof MarketplaceApiError && error.status === 401) {
+              api.clearSession()
+              nextUser = null
+              console.error('Không thể khôi phục phiên tài khoản.', error)
+              if (active) setNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+            } else {
               throw error
             }
-            api.clearSession()
-            nextUser = null
-            console.error('Không thể khôi phục phiên tài khoản.', error)
-            if (active) setNotice('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
           }
         }
 
         if (!active) return
         setListings(nextListings)
         setSavedIds(nextSavedIds)
+        setFavoriteListings(nextFavoriteListings)
         setUser(nextUser)
         setApiState('connected')
         setApiError('')
@@ -120,6 +338,23 @@ export function App() {
     void connectToBackend()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (apiState !== 'connected' || view !== 'detail' || !selectedId || selectedListing) return
+
+    let active = true
+    void api.getListing(selectedId).then((listing) => {
+      if (active) setSelectedListingSnapshot(listing)
+    }).catch((error: unknown) => {
+      if (!active) return
+      console.error('Không thể tải tin đăng được mở trực tiếp.', error)
+      setNotice(error instanceof MarketplaceApiError && error.status === 404
+        ? 'Tin đăng không tồn tại hoặc không còn công khai.'
+        : error instanceof Error ? error.message : 'Không thể tải tin đăng.')
+    })
+
+    return () => { active = false }
+  }, [apiState, selectedId, selectedListing, view])
 
   useEffect(() => {
     if (apiState !== 'offline') return
@@ -144,7 +379,7 @@ export function App() {
   }, [apiState])
 
   useEffect(() => {
-    if (apiState !== 'connected' || !user) return
+    if (apiState !== 'connected' || !user || user.status !== 'ACTIVE') return
 
     let active = true
     async function refreshUnreadCount() {
@@ -166,19 +401,82 @@ export function App() {
   }, [apiState, user])
 
   useEffect(() => {
+    if (apiState !== 'connected' || !user) return
+
+    const activeUser = user
+    let active = true
+    let knownNotificationIds: Set<number> | null = null
+    async function refreshNotifications() {
+      try {
+        const [feed, currentUser] = await Promise.all([api.listNotifications(), api.getCurrentUser()])
+        if (!active) return
+        if (activeUser.status !== currentUser.status) {
+          setUser(currentUser)
+          if (currentUser.status === 'LOCKED') {
+            setNotice('Tài khoản đang bị khóa. Bạn chỉ có thể xem nội dung công khai và thông báo.')
+          } else {
+            setNotice('Tài khoản đã được mở khóa. Bạn có thể tiếp tục sử dụng đầy đủ tính năng.')
+          }
+        }
+        if (knownNotificationIds) {
+          const newestNotification = feed.notifications.find((item) => !knownNotificationIds?.has(item.id))
+          if (newestNotification) setNotice(`${newestNotification.title}: ${newestNotification.detail}`)
+        }
+        knownNotificationIds = new Set(feed.notifications.map((item) => item.id))
+        setNotifications(feed.notifications)
+        setNotificationUnreadCount(feed.unreadCount)
+        setNotificationsError('')
+      } catch (error) {
+        if (!active) return
+        console.error('Không thể làm mới thông báo.', error)
+        setNotificationsError(error instanceof Error ? error.message : 'Không thể tải thông báo.')
+      } finally {
+        if (active) setNotificationsLoaded(true)
+      }
+    }
+
+    void refreshNotifications()
+    const interval = window.setInterval(() => void refreshNotifications(), 10_000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [apiState, notificationRetry, user, view])
+
+  useEffect(() => {
+    if (user?.status !== 'LOCKED' || view === 'notifications'
+        || !(authenticationRequiredViews.includes(view) || view === 'favorites')) return
+    const timer = window.setTimeout(() => {
+      const currentEntry = readAppNavigationEntry(window.history.state)
+      window.history.replaceState(withAppNavigationEntry({
+        view: 'home',
+        selectedId: null,
+        selectedConversationId: null,
+        previousView: 'home',
+        sellReturnView: 'home',
+        depth: currentEntry?.depth ?? 0,
+      }), '', window.location.href)
+      setView('home')
+      setSelectedId(null)
+      setSelectedConversationId(null)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [user?.status, view])
+
+  useEffect(() => {
     if (apiState !== 'connected' || !isAdminRoute || user?.role !== 'ADMIN') return
 
     let active = true
     async function refreshAdminListings() {
       try {
-        const [publicListings, pendingListings] = await Promise.all([
-          api.listListings(),
+        const [activeListings, pendingListings] = await Promise.all([
+          api.listAdminListings('ACTIVE'),
           api.listPendingListings(),
         ])
         if (!active) return
         setListings((current) => mergeListings(
           current.filter((listing) => listing.status !== 'ACTIVE' && listing.status !== 'PENDING'),
-          publicListings,
+          activeListings,
           pendingListings,
         ))
       } catch (error) {
@@ -194,60 +492,162 @@ export function App() {
     }
   }, [apiState, isAdminRoute, user?.role])
 
-  function navigate(nextView: AppView) {
-    if (nextView === 'sell' && view !== 'my-listings') setSellReturnView('home')
-    if (nextView === 'auth') {
-      setPreviousView(view === 'auth' ? previousView : view)
-      setView('auth')
-    } else if (authenticationRequiredViews.includes(nextView) && !user) {
-      setPreviousView(nextView)
-      setView('auth')
-    } else {
-      setView(nextView)
+  function getCurrentNavigationEntry(): AppNavigationEntry {
+    return readAppNavigationEntry(window.history.state) ?? {
+      view,
+      selectedId,
+      selectedConversationId,
+      previousView,
+      sellReturnView,
+      depth: 0,
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function startNewListing() {
-    setSellReturnView('home')
-    navigate('sell')
-  }
+  function navigate(nextView: AppView, options: NavigationOptions = {}) {
+    if (user?.status === 'LOCKED' && nextView !== 'notifications'
+        && (authenticationRequiredViews.includes(nextView) || nextView === 'favorites')) {
+      setNotice('Tài khoản đang bị khóa. Bạn chỉ có thể xem nội dung công khai và thông báo.')
+      return
+    }
+    const needsAuth = authenticationRequiredViews.includes(nextView) && !user
+    const targetView = nextView === 'auth' || needsAuth ? 'auth' : nextView
+    const targetPreviousView = options.previousView ?? (nextView === 'auth'
+      ? view === 'auth' ? previousView : view
+      : needsAuth ? nextView : previousView)
+    const targetSellReturnView = options.sellReturnView
+      ?? (nextView === 'sell' && view !== 'my-listings' ? 'home' : sellReturnView)
+    const targetSelectedId = options.selectedId === undefined
+      ? nextView === 'profile' ? user ? String(user.id) : null : selectedId
+      : options.selectedId
+    const targetConversationId = options.selectedConversationId === undefined ? selectedConversationId : options.selectedConversationId
+    const historyMode = options.historyMode ?? 'push'
 
-  function editSavedDraft() {
-    setSellReturnView('my-listings')
-    navigate('sell')
-  }
+    if (targetView !== 'messages') setInitialChatProduct(null)
 
-  function leaveAdminRoute() {
-    window.history.replaceState({}, '', '/')
+    if (!isAdminRoute && targetView === view && targetSelectedId === selectedId && targetConversationId === selectedConversationId) {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+
+    const currentEntry = getCurrentNavigationEntry()
+    const entry: AppNavigationEntry = {
+      view: targetView,
+      selectedId: targetSelectedId,
+      selectedConversationId: targetConversationId,
+      previousView: targetPreviousView,
+      sellReturnView: targetSellReturnView,
+      depth: historyMode === 'replace' ? currentEntry.depth : currentEntry.depth + 1,
+    }
+    const url = targetView === 'detail' && targetSelectedId
+      ? `/tin/${encodeURIComponent(targetSelectedId)}`
+      : '/'
+    const state = withAppNavigationEntry(entry)
+    if (historyMode === 'replace') window.history.replaceState(state, '', url)
+    else window.history.pushState(state, '', url)
+
+    setView(targetView)
+    setSelectedId(targetSelectedId)
+    setSelectedConversationId(targetConversationId)
+    setPreviousView(targetPreviousView)
+    setSellReturnView(targetSellReturnView)
     setIsAdminRoute(false)
-    setView('home')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  function openAdminRoute() {
-    if (user?.role !== 'ADMIN') return
-    window.history.pushState({}, '', '/admin')
+  function goBack(fallbackView: AppView) {
+    if (getCurrentNavigationEntry().depth > 0) {
+      window.history.back()
+      return
+    }
+    navigate(fallbackView, { historyMode: 'replace' })
+  }
+
+  function enterAdminRoute() {
+    const currentEntry = getCurrentNavigationEntry()
+    const entry = { ...currentEntry, depth: currentEntry.depth + 1 }
+    window.history.pushState(withAppNavigationEntry(entry), '', '/admin')
     setIsAdminRoute(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function startNewListing() {
+    setIsEditingSavedDraft(false)
+    setSellFormInstance((current) => current + 1)
+    navigate('sell', { sellReturnView: 'home' })
+  }
+
+  function editSavedDraft() {
+    setIsEditingSavedDraft(true)
+    setSellFormInstance((current) => current + 1)
+    navigate('sell', { sellReturnView: 'my-listings' })
+  }
+
+  function leaveAdminRoute() {
+    goBack('home')
+  }
+
+  function openAdminRoute() {
+    if (user?.role !== 'ADMIN') return
+    enterAdminRoute()
+  }
+
   function openListingFromAdmin(listing: Listing) {
-    window.history.replaceState({}, '', '/')
-    setIsAdminRoute(false)
-    setPreviousView('home')
-    setSelectedId(listing.id)
-    setView('detail')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setSelectedListingSnapshot(listing)
+    navigate('detail', { selectedId: listing.id, previousView: 'home' })
   }
 
   function openListing(listing: Listing) {
-    setPreviousView(view === 'detail' ? previousView : view)
-    setSelectedId(listing.id)
-    navigate('detail')
+    setSelectedListingSnapshot(listing)
+    navigate('detail', { selectedId: listing.id, previousView: view === 'detail' ? previousView : view })
+  }
+
+  function openProfile(userId: string) {
+    navigate('profile', { selectedId: userId })
+  }
+
+  async function markNotificationRead(id: number) {
+    const notification = notifications.find((item) => item.id === id)
+    if (!notification || notification.read) return
+    try {
+      await api.markNotificationRead(id)
+      setNotifications((current) => current.map((item) => item.id === id ? { ...item, read: true } : item))
+      setNotificationUnreadCount((current) => Math.max(0, current - 1))
+    } catch (error) {
+      console.error('Không thể đánh dấu thông báo đã đọc.', error)
+      setNotice(error instanceof Error ? error.message : 'Không thể cập nhật thông báo.')
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    try {
+      await api.markAllNotificationsRead()
+      setNotifications((current) => current.map((item) => ({ ...item, read: true })))
+      setNotificationUnreadCount(0)
+    } catch (error) {
+      console.error('Không thể đánh dấu tất cả thông báo đã đọc.', error)
+      setNotice(error instanceof Error ? error.message : 'Không thể cập nhật thông báo.')
+    }
+  }
+
+  async function openNotification(notification: UserNotification) {
+    await markNotificationRead(notification.id)
+    if (notification.type === 'NEW_MESSAGE') {
+      setInitialChatProduct(null)
+      navigate('messages', { selectedConversationId: notification.targetId })
+      return
+    }
+    if (notification.type === 'REPORT_STATUS' || notification.type === 'ACCOUNT_STATUS') {
+      navigate('notifications')
+      return
+    }
+    navigate('my-listings')
   }
 
   async function openChat(listingId: string) {
+    if (user?.status === 'LOCKED') {
+      setNotice('Tài khoản đang bị khóa và không thể sử dụng chat.')
+      return
+    }
     if (!user) {
       setNotice('Đăng nhập để trò chuyện với người bán.')
       navigate('auth')
@@ -259,8 +659,8 @@ export function App() {
     }
     try {
       const conversation = await api.openChatForListing(listingId)
-      setSelectedConversationId(conversation.id)
-      navigate('messages')
+      setInitialChatProduct(conversation)
+      navigate('messages', { selectedConversationId: conversation.id })
     } catch (error) {
       console.error('Không thể mở cuộc trò chuyện với người bán.', error)
       setNotice(error instanceof Error ? error.message : 'Không thể mở cuộc trò chuyện.')
@@ -271,23 +671,31 @@ export function App() {
     const publicListings = await api.listListings()
     let nextListings = publicListings
     let nextSavedIds: string[] = []
-    if (userOverride) {
-      const [myListings, favorites, pending] = await Promise.all([
+    let nextFavoriteListings: Listing[] = []
+    if (userOverride?.status === 'ACTIVE') {
+      const [myListings, favorites, active, pending] = await Promise.all([
         api.listMyListings(),
         api.listFavorites(),
+        userOverride.role === 'ADMIN' ? api.listAdminListings('ACTIVE') : Promise.resolve([]),
         userOverride.role === 'ADMIN' ? api.listPendingListings() : Promise.resolve([]),
       ])
-      nextListings = mergeListings(publicListings, myListings, pending)
+      nextListings = mergeListings(publicListings, myListings, active, pending)
+      nextFavoriteListings = favorites
       nextSavedIds = favorites.map((listing) => listing.id)
     }
     setListings(nextListings)
     setSavedIds(nextSavedIds)
+    setFavoriteListings(nextFavoriteListings)
     setApiState('connected')
     setApiError('')
   }
 
   async function toggleSaved(id: string) {
     if (apiState === 'connected') {
+      if (user?.status === 'LOCKED') {
+        setNotice('Tài khoản đang bị khóa và không thể lưu tin yêu thích.')
+        return
+      }
       if (!user) {
         setNotice('Đăng nhập để lưu tin yêu thích.')
         navigate('auth')
@@ -298,6 +706,7 @@ export function App() {
         await api.toggleFavorite(id, save)
         const favorites = await api.listFavorites()
         setSavedIds(favorites.map((listing) => listing.id))
+        setFavoriteListings(favorites)
         setNotice(save ? 'Đã lưu tin vào tài khoản của bạn.' : 'Đã bỏ lưu tin.')
       } catch (error) {
         console.error('Không thể cập nhật tin yêu thích.', error)
@@ -307,7 +716,9 @@ export function App() {
     }
 
     try {
-      setSavedIds(service.toggleFavorite(id))
+      const nextSavedIds = service.toggleFavorite(id)
+      setSavedIds(nextSavedIds)
+      setFavoriteListings(service.getListings().filter((listing) => nextSavedIds.includes(listing.id)))
       setNotice(savedIds.includes(id) ? 'Đã bỏ lưu tin trong dữ liệu demo.' : 'Đã lưu tin trong dữ liệu demo.')
     } catch (error) {
       console.error('Không thể thay đổi danh sách tin đã lưu.', error)
@@ -330,7 +741,7 @@ export function App() {
           await api.setListingStatus(id, status)
         }
         await reloadFromApi()
-        const message = status === 'ACTIVE' ? 'Tin đăng đã được duyệt và hiển thị.' : status === 'REJECTED' ? 'Tin đăng đã bị từ chối.' : status === 'SOLD' ? 'Đã cập nhật tin đăng là đã bán.' : status === 'HIDDEN' ? 'Tin đăng đã được ẩn.' : 'Tin đăng đã được cập nhật.'
+        const message = status === 'ACTIVE' ? 'Tin đăng đã được duyệt và hiển thị.' : status === 'REJECTED' ? 'Tin đăng đã bị từ chối và xóa cùng các dữ liệu liên quan.' : status === 'SOLD' ? 'Đã cập nhật tin đăng là đã bán.' : status === 'HIDDEN' ? 'Tin đăng đã được ẩn.' : 'Tin đăng đã được cập nhật.'
         setNotice(message)
       } catch (error) {
         console.error('Không thể cập nhật trạng thái tin đăng.', error)
@@ -349,6 +760,20 @@ export function App() {
     }
   }
 
+  async function deleteListingFromMyListings(id: string): Promise<void> {
+    if (apiState === 'connected') {
+      if (!user) throw new Error('Vui lòng đăng nhập để xóa tin đăng.')
+      await api.deleteListing(id)
+    } else {
+      service.deleteOwnListing(id)
+    }
+
+    setListings((current) => current.filter((listing) => listing.id !== id))
+    setFavoriteListings((current) => current.filter((listing) => listing.id !== id))
+    setSavedIds((current) => current.filter((listingId) => listingId !== id))
+    setNotice('Tin đã được gỡ khỏi giao diện. Lịch sử trò chuyện và thông tin sản phẩm vẫn được lưu.')
+  }
+
   async function createListing(data: Omit<ListingData, 'id' | 'status' | 'views' | 'postedAt'> & { contactPhone: string }): Promise<void> {
     if (!user) {
       setNotice('Đăng nhập trước khi đăng tin.')
@@ -360,7 +785,7 @@ export function App() {
       try {
         await api.createListing(data)
         await reloadFromApi()
-        setView('my-listings')
+        navigate('my-listings')
         setNotice('Tin đăng đã được gửi và đang chờ quản trị viên duyệt.')
       } catch (error) {
         console.error('Không thể đăng tin.', error)
@@ -372,7 +797,7 @@ export function App() {
 
     service.createListing(data)
     setListings(service.getListings())
-    setView('my-listings')
+    navigate('my-listings')
     setNotice('Tin demo đã được lưu trên trình duyệt và đang chờ duyệt.')
   }
 
@@ -388,7 +813,7 @@ export function App() {
     if (draft.condition !== 'NEW' && draft.condition !== 'USED') throw new Error('Hãy chọn tình trạng sản phẩm trước khi gửi.')
     if (draft.description.trim().length < 20) throw new Error('Mô tả cần có ít nhất 20 ký tự. Hãy sửa bản nháp trước khi gửi.')
     if (!/^\d{10,11}$/.test(draft.phone.replace(/\D/g, ''))) throw new Error('Số điện thoại cần có 10 hoặc 11 chữ số.')
-    if (!draft.districtCode || !draft.wardCode) throw new Error('Hãy chọn quận/huyện và phường/xã trong bản nháp trước khi gửi.')
+    if (!draft.provinceCode || !draft.wardCode) throw new Error('Hãy chọn tỉnh/thành và phường/xã trong bản nháp trước khi gửi.')
     const fullLocation = draft.fullLocation?.trim()
     if (!fullLocation || fullLocation.length > 160) throw new Error('Hãy mở sửa nháp, chọn đầy đủ khu vực và lưu lại trước khi gửi.')
 
@@ -423,7 +848,7 @@ export function App() {
         giveaway: draft.giveaway,
         specs: [draft.condition === 'NEW' ? 'Hàng mới' : 'Đã sử dụng'],
       })
-      setView('my-listings')
+      navigate('my-listings')
       setNotice('Tin đăng đã được gửi và đang chờ quản trị viên duyệt.')
       try {
         await reloadFromApi()
@@ -450,14 +875,12 @@ export function App() {
       setAuthNotice('Đăng nhập thành công. Chào mừng đến với Chợ Hời!')
       await reloadFromApi(session.user)
       if (session.user.role === 'ADMIN') {
-        if (window.location.pathname.replace(/\/+$/, '') !== '/admin') {
-          window.history.pushState({}, '', '/admin')
-        }
-        setIsAdminRoute(true)
+        if (window.location.pathname.replace(/\/+$/, '') !== '/admin') enterAdminRoute()
+        else setIsAdminRoute(true)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         return
       }
-      navigate(previousView === 'auth' ? 'home' : previousView)
+      navigate(previousView === 'auth' ? 'home' : previousView, { historyMode: 'replace' })
     } catch (error) {
       console.error('Không thể tải dữ liệu tài khoản.', error)
       setAuthNotice(error instanceof Error ? error.message : 'Đăng nhập thành công nhưng không tải được dữ liệu.')
@@ -468,7 +891,12 @@ export function App() {
     api.clearSession()
     setUser(null)
     setSavedIds([])
+    setFavoriteListings([])
     setUnreadMessageCount(0)
+    setNotifications([])
+    setNotificationUnreadCount(0)
+    setNotificationsLoaded(false)
+    setNotificationsError('')
     navigate('home')
     setAuthNotice('Bạn đã đăng xuất.')
   }
@@ -507,16 +935,16 @@ export function App() {
       return <div className="admin-route-message"><h1>Không thể kết nối hệ thống quản trị</h1><p>{apiError}</p><button className="button-primary" onClick={retryConnection}>Thử kết nối lại</button><button className="button-secondary" onClick={leaveAdminRoute}>Về trang chủ</button></div>
     }
     if (!user) {
-      return <AuthPage onBack={leaveAdminRoute} onAuthenticate={authenticate} onVerify={api.verifyRegistration.bind(api)} onResend={api.resendRegistrationCode.bind(api)} onSuccess={authenticationSucceeded} />
+      return <AuthPage onBack={leaveAdminRoute} onHome={() => navigate('home', { historyMode: 'replace' })} onAuthenticate={authenticate} onVerify={api.verifyRegistration.bind(api)} onResend={api.resendRegistrationCode.bind(api)} onGoogleAuthenticate={authenticateWithGoogle} onSuccess={authenticationSucceeded} />
     }
     if (user.role !== 'ADMIN') {
       return <div className="admin-route-message"><h1>Bạn không có quyền truy cập</h1><p>Trang quản trị chỉ dành cho tài khoản quản trị viên.</p><button className="button-primary" onClick={leaveAdminRoute}>Về trang chủ</button></div>
     }
-    return <AdminPage listings={listings} onStatusChange={changeStatus} onOpen={openListingFromAdmin} onExit={leaveAdminRoute} />
+    return <AdminPage listings={listings} onStatusChange={changeStatus} onOpen={openListingFromAdmin} onExit={leaveAdminRoute} onHome={() => navigate('home', { historyMode: 'replace' })} onSignOut={signOut} onLoadStats={loadAdminStats} onLoadUsers={loadAdminUsers} onUserStatusChange={updateAdminUserStatus} onLoadReports={loadAdminReports} onReportAction={processAdminReport} onLoadUserReports={loadAdminUserReports} onUserReportStatusChange={updateAdminUserReportStatus} onLoadCategories={loadAdminCategories} onCreateCategory={createAdminCategory} />
   }
 
   if (view === 'auth') {
-    return <AuthPage onBack={() => navigate(previousView === 'auth' || authenticationRequiredViews.includes(previousView) ? 'home' : previousView)} onAuthenticate={authenticate} onVerify={api.verifyRegistration.bind(api)} onResend={api.resendRegistrationCode.bind(api)} onSuccess={authenticationSucceeded} />
+    return <AuthPage onBack={() => goBack(previousView === 'auth' || authenticationRequiredViews.includes(previousView) ? 'home' : previousView)} onHome={() => navigate('home', { historyMode: 'replace' })} onAuthenticate={authenticate} onVerify={api.verifyRegistration.bind(api)} onResend={api.resendRegistrationCode.bind(api)} onGoogleAuthenticate={authenticateWithGoogle} onSuccess={authenticationSucceeded} />
   }
 
   return (
@@ -527,22 +955,43 @@ export function App() {
       onQueryChange={setQuery}
       onLocationChange={setLocation}
       onNavigate={navigate}
+      onStartNewListing={startNewListing}
+      onCategoryNavigate={selectCategory}
       onAdminNavigate={openAdminRoute}
       onSearch={submitSearch}
       onSignOut={signOut}
-      favoritesCount={savedIds.length}
+      favoritesCount={activeFavoriteListings.length}
       unreadCount={unreadMessageCount}
+      notificationUnreadCount={notificationUnreadCount}
+      notifications={notifications}
+      onOpenNotification={(notification) => void openNotification(notification)}
+      onMarkAllNotificationsRead={() => void markAllNotificationsRead()}
       user={user}
       authNotice={authNotice}
       onDismissAuthNotice={() => setAuthNotice('')}
     >
       {apiState === 'offline' && <div className="api-status-banner" role="status"><span>DEMO · Chưa kết nối database; thao tác chỉ lưu trên trình duyệt.</span><button onClick={retryConnection}>Thử kết nối lại</button><small>{apiError}</small></div>}
       {apiState === 'connecting' && <div className="api-status-banner api-status-connecting" role="status"><span>Đang kết nối Chợ Hời API...</span></div>}
+      {user?.status === 'LOCKED' && <div className="account-restriction-banner" role="status"><span><strong>Tài khoản đang bị hạn chế</strong><small>Bạn chỉ có thể xem tin công khai và thông báo. Không thể đăng tin hoặc sử dụng chat.</small></span><button onClick={() => navigate('notifications')}>Xem thông báo</button></div>}
       {notice && <div className="toast-message" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Đóng thông báo">×</button></div>}
-      {view === 'home' && <ExplorePage listings={activeListings} savedIds={savedIds} onOpen={openListing} onToggleSaved={toggleSaved} onCategory={selectCategory} />}
-      {view === 'search' && <SearchPage listings={activeListings} savedIds={savedIds} query={query} category={category} location={location} onQueryChange={setQuery} onCategoryChange={setCategory} onLocationChange={setLocation} onOpen={openListing} onToggleSaved={toggleSaved} />}
-      {view === 'detail' && selectedListing && <ListingDetailPage key={selectedListing.id} listing={selectedListing} related={relatedListings} saved={savedIds.includes(selectedListing.id)} currentUserId={user ? String(user.id) : null} onBack={() => navigate(previousView === 'detail' ? 'home' : previousView)} onToggleSaved={toggleSaved} onOpen={openListing} onContact={() => void openChat(selectedListing.id)} onSeller={() => navigate('profile')} onRevealPhone={async (id) => {
+      {chatToast && <div className={`chat-message-toast${chatToast.phase === 'leaving' ? ' chat-message-toast-leaving' : ''}`} role="status">
+        <button type="button" className="chat-message-toast-open" onClick={() => {
+          setChatToast(null)
+          navigate('messages', { selectedConversationId: chatToast.conversationId })
+        }}>
+          <strong>{chatToast.senderName}</strong>
+          <span>{chatToast.content}</span>
+        </button>
+        <button type="button" className="chat-message-toast-close" onClick={() => setChatToast(null)} aria-label="Đóng thông báo">×</button>
+      </div>}
+      {view === 'home' && <ExplorePage listings={activeListings} savedIds={savedIds} categoryCounts={activeCategoryCounts} categories={categoryOptions} onOpen={openListing} onToggleSaved={toggleSaved} onCategory={selectCategory} />}
+      {view === 'search' && <SearchPage listings={activeListings} savedIds={savedIds} query={query} categories={categoryOptions} category={category} location={location} onQueryChange={setQuery} onCategoryChange={setCategory} onLocationChange={setLocation} onOpen={openListing} onToggleSaved={toggleSaved} />}
+      {view === 'detail' && selectedListing && <ListingDetailPage key={selectedListing.id} listing={selectedListing} related={relatedListings} saved={savedIds.includes(selectedListing.id)} currentUserId={user?.status === 'ACTIVE' ? String(user.id) : null} onBack={() => goBack(previousView === 'detail' ? 'home' : previousView)} onToggleSaved={toggleSaved} onOpen={openListing} onContact={() => void openChat(selectedListing.id)} onSeller={() => openProfile(selectedListing.sellerId)} api={api} onRequireAuth={() => navigate('auth')} onRevealPhone={async (id) => {
         if (apiState !== 'connected') throw new Error('Backend chưa kết nối; không thể tải số điện thoại thật.')
+        if (user?.status === 'LOCKED') {
+          setNotice('Tài khoản đang bị khóa và không thể xem thông tin liên hệ.')
+          throw new Error('Tài khoản đang bị khóa.')
+        }
         if (!user) {
           setNotice('Đăng nhập để xem số điện thoại người bán.')
           navigate('auth')
@@ -551,21 +1000,38 @@ export function App() {
         return api.getSellerPhone(id)
       }} />}
       {view === 'detail' && !selectedListing && <div className="empty-state"><h3>Không tìm thấy tin đăng</h3><button className="button-primary" onClick={() => navigate('home')}>Về trang chủ</button></div>}
-      {view === 'sell' && <SellPage onCancel={() => navigate(sellReturnView)} onSubmit={createListing} onLoadDraft={loadListingDraft} onSaveDraft={saveListingDraft} sellerName={user?.fullName ?? 'Người bán'} />}
-      {view === 'my-listings' && <MyListingsPage listings={listings} onStatusChange={changeStatus} onOpen={openListing} onSell={startNewListing} onEditDraft={editSavedDraft} sellerId={currentSellerId} onLoadDraft={loadListingDraft} onDeleteDraft={deleteListingDraft} onPublishDraft={publishSavedDraft} />}
-      {view === 'favorites' && <FavoritesPage listings={listings} savedIds={savedIds} onOpen={openListing} onToggleSaved={toggleSaved} />}
-      {view === 'check-in' && <CheckInPage userId={user?.id ?? null} onBack={() => navigate('home')} />}
-      {user && apiState === 'connected' && <div className={view === 'messages' ? '' : 'inbox-background-listener'} aria-hidden={view !== 'messages'}>
-        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenListing={(id) => {
+      {view === 'sell' && <SellPage key={sellFormInstance} categories={categoryOptions} restoreDraft={isEditingSavedDraft} onCancel={() => goBack(sellReturnView)} onSubmit={createListing} onLoadDraft={loadListingDraft} onSaveDraft={saveListingDraft} onGenerateDescription={(data) => api.generateDescription(data)} sellerName={user?.fullName ?? 'Người bán'} />}
+      {view === 'my-listings' && <MyListingsPage listings={listings} onStatusChange={changeStatus} onDeleteListing={deleteListingFromMyListings} onOpen={openListing} onSell={startNewListing} onEditDraft={editSavedDraft} sellerId={currentSellerId} onLoadDraft={loadListingDraft} onDeleteDraft={deleteListingDraft} onPublishDraft={publishSavedDraft} />}
+      {view === 'favorites' && <FavoritesPage savedListings={activeFavoriteListings} onOpen={openListing} onToggleSaved={toggleSaved} />}
+      {view === 'check-in' && <CheckInPage userId={user?.id ?? null} onBack={() => goBack('home')} />}
+      {view === 'buying-guide' && <BuyingGuidePage onBack={() => goBack('home')} onExplore={() => navigate('search')} onStartSelling={startNewListing} />}
+      {view === 'safety-policy' && <SafetyPolicyPage onBack={() => goBack('home')} />}
+      {user?.status === 'ACTIVE' && apiState === 'connected' && <div className={view === 'messages' ? '' : 'inbox-background-listener'} aria-hidden={view !== 'messages'}>
+        <InboxPage api={api} user={user} initialConversationId={selectedConversationId} initialProduct={initialChatProduct} isVisible={view === 'messages'} onUnreadCountChange={updateUnreadMessageCount} onIncomingMessage={showIncomingChatToast} onListingSold={(id) => setListings((current) => current.map((listing) => listing.id === id ? listing.withStatus('SOLD') : listing))} onOpenProfile={openProfile} onOpenListing={(id) => {
           const listing = listings.find((item) => item.id === id)
           if (listing) openListing(listing)
           else setNotice('Không tìm thấy tin đăng liên quan đến cuộc trò chuyện này.')
         }} />
       </div>}
       {view === 'messages' && apiState !== 'connected' && <div className="empty-state"><h3>Không thể kết nối hộp thư</h3><p>{apiError || 'Đang kết nối backend. Vui lòng thử lại sau.'}</p><button className="button-primary" onClick={retryConnection}>Thử kết nối lại</button></div>}
-      {view === 'notifications' && <NotificationsPage onNavigate={navigate} />}
-      {view === 'profile' && user && <ProfilePage listings={listings} onOpen={openListing} onToggleSaved={toggleSaved} onAuth={signOut} fullName={currentSellerName} sellerId={currentSellerId} api={api} />}
-      {view === 'profile' && !user && <div className="empty-state"><h3>Đăng nhập để xem hồ sơ của bạn</h3><button className="button-primary" onClick={() => navigate('auth')}>Đăng nhập</button></div>}
+      {view === 'notifications' && <NotificationsPage
+        notifications={notifications}
+        unreadCount={notificationUnreadCount}
+        loading={Boolean(user) && apiState !== 'offline' && !notificationsLoaded}
+        error={notificationsError || (apiState === 'offline' ? apiError : '')}
+        onOpen={(notification) => void openNotification(notification)}
+        onMarkAllRead={() => void markAllNotificationsRead()}
+        onRetry={() => {
+          if (apiState === 'offline') {
+            void retryConnection()
+            return
+          }
+          setNotificationsLoaded(false)
+          setNotificationRetry((current) => current + 1)
+        }}
+      />}
+      {view === 'profile' && (user || selectedId) && <ProfilePage listings={listings} onOpen={openListing} onToggleSaved={toggleSaved} onRequireAuth={() => navigate('auth')} onSignOut={signOut} fullName={user && (selectedId === null || selectedId === String(user.id)) ? currentSellerName : ''} sellerId={selectedId ?? currentSellerId} currentUserId={user ? String(user.id) : null} api={api} />}
+      {view === 'profile' && !user && !selectedId && <div className="empty-state"><h3>Đăng nhập để xem hồ sơ của bạn</h3><button className="button-primary" onClick={() => navigate('auth')}>Đăng nhập</button></div>}
     </MarketplaceLayout>
   )
 }

@@ -1,0 +1,2 @@
+# Hallmark HTML fixtures are examples/test data, not application source.
+.agents/skills/hallmark/scripts/fixtures/**/*.html linguist-documentation

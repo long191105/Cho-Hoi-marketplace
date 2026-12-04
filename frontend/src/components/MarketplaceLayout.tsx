@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Bookmark, ChevronDown, Heart, LogOut, MapPin, Menu, MessageCircle, Package, Plus, Search, ShoppingBag, UserRound, X } from 'lucide-react'
+import { Bell, Bookmark, Check, ChevronDown, Heart, LogOut, MapPin, Menu, MessageCircle, Package, Plus, Search, ShieldCheck, UserRound, X } from 'lucide-react'
 import { locations } from '../data/categories'
-import type { AuthUser } from '../services/MarketplaceApi'
+import type { AuthUser, UserNotification } from '../services/MarketplaceApi'
 import { ChoHoiWordmark } from './ChoHoiWordmark'
-import { FloatingPromotions } from './FloatingPromotions'
+import { ScrollToTopButton } from './ScrollToTopButton'
 
-export type AppView = 'home' | 'search' | 'detail' | 'sell' | 'my-listings' | 'favorites' | 'messages' | 'notifications' | 'profile' | 'check-in' | 'auth'
+export type AppView = 'home' | 'search' | 'detail' | 'sell' | 'my-listings' | 'favorites' | 'messages' | 'notifications' | 'profile' | 'check-in' | 'buying-guide' | 'safety-policy' | 'auth'
 
 interface MarketplaceLayoutProps {
   children: React.ReactNode
@@ -15,27 +15,36 @@ interface MarketplaceLayoutProps {
   onQueryChange: (value: string) => void
   onLocationChange: (value: string) => void
   onNavigate: (view: AppView) => void
+  onStartNewListing: () => void
+  onCategoryNavigate: (category: string) => void
   onAdminNavigate: () => void
   onSearch: () => void
   onSignOut: () => void
   favoritesCount: number
   unreadCount: number
+  notificationUnreadCount: number
+  notifications: UserNotification[]
+  onOpenNotification: (notification: UserNotification) => void
+  onMarkAllNotificationsRead: () => void
   user: AuthUser | null
   authNotice: string
   onDismissAuthNotice: () => void
 }
 
 export function MarketplaceLayout({
-  children, view, query, location, onQueryChange, onLocationChange, onNavigate, onAdminNavigate, onSearch, onSignOut, favoritesCount, unreadCount, user, authNotice, onDismissAuthNotice,
+  children, view, query, location, onQueryChange, onLocationChange, onNavigate, onStartNewListing, onCategoryNavigate, onAdminNavigate, onSearch, onSignOut, favoritesCount, unreadCount, notificationUnreadCount, notifications, onOpenNotification, onMarkAllNotificationsRead, user, authNotice, onDismissAuthNotice,
 }: MarketplaceLayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [locationMenuOpen, setLocationMenuOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [homeHeaderCompact, setHomeHeaderCompact] = useState(false)
   const accountMenuRef = useRef<HTMLDivElement>(null)
   const accountTriggerRef = useRef<HTMLButtonElement>(null)
   const locationPickerRef = useRef<HTMLDivElement>(null)
   const locationTriggerRef = useRef<HTMLButtonElement>(null)
+  const notificationMenuRef = useRef<HTMLDivElement>(null)
+  const headerNotificationCount = notificationUnreadCount
 
   useEffect(() => {
     if (view !== 'home') return
@@ -105,10 +114,32 @@ export function MarketplaceLayout({
     }
   }, [locationMenuOpen])
 
+  useEffect(() => {
+    if (!notificationsOpen) return
+
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !notificationMenuRef.current?.contains(event.target)) {
+        setNotificationsOpen(false)
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setNotificationsOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [notificationsOpen])
+
   function navigate(nextView: AppView) {
     onNavigate(nextView)
     setMobileMenuOpen(false)
     setAccountMenuOpen(false)
+    setNotificationsOpen(false)
   }
 
   function signOut() {
@@ -129,12 +160,12 @@ export function MarketplaceLayout({
         {view === 'home' && <img className="home-banner-image" src="/banner.png" alt="" aria-hidden="true" />}
         <div className="header-main page-container">
           <button className="brand" type="button" onClick={() => navigate('home')} aria-label="Về trang chủ Chợ Hời">
-            <span className="brand-icon"><ShoppingBag size={21} strokeWidth={2.2} /></span>
+            <img className="brand-logo-image" src="/favicon.png" alt="" />
             <span className="brand-copy"><ChoHoiWordmark /><small>MUA BÁN QUANH BẠN</small></span>
           </button>
           <form className="header-search" onSubmit={(event) => { event.preventDefault(); onSearch() }}>
             <Search size={19} />
-            <input aria-label="Tìm tin rao" placeholder="Tìm sản phẩm..." value={query} onChange={(event) => onQueryChange(event.target.value)} />
+            <input aria-label="Tìm tin rao" placeholder="Tìm tin..." value={query} onChange={(event) => onQueryChange(event.target.value)} />
             <div className="location-picker" ref={locationPickerRef}>
               <button
                 className="location-picker-trigger"
@@ -174,7 +205,58 @@ export function MarketplaceLayout({
           <div className="header-actions">
             <button className="header-icon" type="button" aria-label="Tin yêu thích" onClick={() => navigate('favorites')}><Heart size={20} /><span>Yêu thích</span>{favoritesCount > 0 && <b>{favoritesCount}</b>}</button>
             <button className="header-icon" type="button" aria-label="Hộp thư" onClick={() => navigate('messages')}><MessageCircle size={20} /><span>Tin nhắn</span>{unreadCount > 0 && <b>{unreadCount}</b>}</button>
-            <button className="header-icon notification-icon" type="button" aria-label="Thông báo" onClick={() => navigate('notifications')}><Bell size={20} />{user && unreadCount > 0 && <i />}</button>
+            <div className="notification-menu-wrap" ref={notificationMenuRef}>
+              <button
+                className="header-icon notification-icon"
+                type="button"
+                aria-label={headerNotificationCount > 0 ? `Thông báo, ${headerNotificationCount} chưa đọc` : 'Thông báo'}
+                aria-expanded={notificationsOpen}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  if (!user) {
+                    navigate('notifications')
+                    return
+                  }
+                  setAccountMenuOpen(false)
+                  setNotificationsOpen((open) => !open)
+                }}
+              >
+                <Bell size={20} />
+                <span>Thông báo</span>
+                {user && headerNotificationCount > 0 && <b>{Math.min(headerNotificationCount, 99)}{headerNotificationCount > 99 ? '+' : ''}</b>}
+              </button>
+              {notificationsOpen && <section className="notification-dropdown" role="dialog" aria-label="Thông báo mới">
+                <div className="notification-dropdown-heading">
+                  <strong>Thông báo</strong>
+                  {notificationUnreadCount > 0 && <button type="button" onClick={onMarkAllNotificationsRead}><Check size={13} /> Đọc tất cả</button>}
+                </div>
+                {notifications.length > 0
+                  ? <div className="header-notification-list">{notifications.slice(0, 5).map((notification) => {
+                    const isMessage = notification.type === 'NEW_MESSAGE'
+                    const Icon = isMessage ? MessageCircle : ShieldCheck
+                    const tone = isMessage ? 'notification-orange' : notification.type === 'LISTING_APPROVED' || notification.type === 'REPORT_STATUS' ? 'notification-green' : 'notification-yellow'
+                    return <button
+                      type="button"
+                      className={`notification-item header-notification-item${notification.read ? '' : ' notification-unread'}`}
+                      key={notification.id}
+                      onClick={() => {
+                        setNotificationsOpen(false)
+                        onOpenNotification(notification)
+                      }}
+                    >
+                      <span className={`notification-icon-tile ${tone}`}><Icon size={16} /></span>
+                      <span className="notification-copy">
+                        <strong>{notification.title}</strong>
+                        <span>{notification.detail}</span>
+                        <small>{new Date(notification.createdAt).toLocaleString('vi-VN')}</small>
+                      </span>
+                      {!notification.read && <i className="notification-unread-dot" />}
+                    </button>
+                  })}</div>
+                  : <div className="header-notification-empty">Chưa có thông báo nào.</div>}
+                <button className="notification-view-all" type="button" onClick={() => navigate('notifications')}>Xem tất cả thông báo</button>
+              </section>}
+            </div>
             <div className="account-menu-wrap" ref={accountMenuRef}>
               <button
                 className="profile-menu"
@@ -183,7 +265,10 @@ export function MarketplaceLayout({
                 aria-label={user ? `Tài khoản ${user.fullName}` : 'Đăng nhập'}
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
-                onClick={() => setAccountMenuOpen((open) => !open)}
+                onClick={() => {
+                  setNotificationsOpen(false)
+                  setAccountMenuOpen((open) => !open)
+                }}
               >
                 <span className="avatar avatar-header">{user ? user.fullName.split(/\s+/).slice(-2).map((part) => part[0]).join('').toLocaleUpperCase('vi') : <UserRound size={15} />}</span>
                 <span className="profile-menu-name">{user ? user.fullName : 'Đăng nhập'}</span>
@@ -199,7 +284,7 @@ export function MarketplaceLayout({
                       </div>
                       <div className="account-dropdown-actions">
                         <button type="button" onClick={() => navigate('profile')}>Hồ sơ cá nhân</button>
-                        <button type="button" onClick={() => navigate('sell')}><Plus size={15} /> Đăng tin</button>
+                        <button type="button" onClick={onStartNewListing}><Plus size={15} /> Đăng tin</button>
                       </div>
                       <div className="account-dropdown-links" role="menu" aria-label="Tiện ích tài khoản">
                         <button type="button" role="menuitem" onClick={() => navigate('favorites')}><Heart size={17} /><span>Tin đã lưu</span><small>{favoritesCount}</small></button>
@@ -220,7 +305,7 @@ export function MarketplaceLayout({
                 </section>
               )}
             </div>
-            <button className="sell-button" type="button" onClick={() => navigate('sell')}><Plus size={18} /> Đăng tin miễn phí</button>
+            <button className="sell-button" type="button" onClick={onStartNewListing}><Plus size={18} /> Đăng tin miễn phí</button>
             {authNotice && (
               <div className="toast-message auth-toast-message" role="status">
                 {authNotice}
@@ -237,6 +322,7 @@ export function MarketplaceLayout({
               <button type="button" className={view === 'search' || view === 'detail' ? 'nav-active' : ''} aria-current={view === 'search' || view === 'detail' ? 'page' : undefined} onClick={() => navigate('search')}>Khám phá</button>
               <button type="button" className={view === 'my-listings' ? 'nav-active' : ''} aria-current={view === 'my-listings' ? 'page' : undefined} onClick={() => navigate('my-listings')}>Tin của tôi</button>
               <button type="button" className={view === 'messages' ? 'nav-active' : ''} aria-current={view === 'messages' ? 'page' : undefined} onClick={() => navigate('messages')}>Hộp thư</button>
+              <button className="mobile-nav-only" onClick={() => navigate('notifications')}>Thông báo{notificationUnreadCount > 0 ? ` (${notificationUnreadCount})` : ''}</button>
               {user?.role === 'ADMIN' && <button onClick={() => { onAdminNavigate(); setMobileMenuOpen(false) }}>Quản trị</button>}
               <button className="mobile-nav-only" onClick={() => navigate('profile')}>Tài khoản</button>
               <button className="mobile-nav-only" onClick={() => navigate('auth')}>Đăng xuất</button>
@@ -253,21 +339,41 @@ export function MarketplaceLayout({
       <main className="page-container page-content">{children}</main>
       <footer className="site-footer">
         <div className="page-container footer-inner">
-          <div className="footer-brand"><span className="brand-icon"><ShoppingBag size={19} /></span><ChoHoiWordmark className="footer-wordmark" /><p>Món đồ tốt, tìm thấy quanh bạn.</p></div>
-          <div><strong>Khám phá</strong><span>Đồ điện tử</span><span>Xe cộ</span><span>Đồ gia dụng</span></div>
-          <div><strong>Hỗ trợ</strong><span>Hướng dẫn mua bán</span><span>Chính sách an toàn</span><span>Liên hệ với chúng tôi</span></div>
-          <div className="footer-note">Mua bán gần nhà<br />Bắt đầu bằng một tin đăng tử tế.</div>
+          <div className="footer-brand"><img className="footer-brand-logo" src="/favicon.png" alt="Chợ Hời" /><ChoHoiWordmark className="footer-wordmark" /><p>Món đồ tốt, tìm thấy quanh bạn.</p></div>
+          <div>
+            <strong>Khám phá</strong>
+            <button type="button" onClick={() => onCategoryNavigate('Điện tử')}>Đồ điện tử</button>
+            <button type="button" onClick={() => onCategoryNavigate('Xe cộ')}>Xe cộ</button>
+            <button type="button" onClick={() => onCategoryNavigate('Đồ gia dụng')}>Đồ gia dụng</button>
+          </div>
+          <div>
+            <strong>Hỗ trợ</strong>
+            <button type="button" onClick={() => navigate('buying-guide')}>Hướng dẫn mua bán</button>
+            <button type="button" onClick={() => navigate('safety-policy')}>Chính sách an toàn</button>
+            <a href="mailto:nhom4@gmail.com">Liên hệ với chúng tôi</a>
+          </div>
+          <div className="footer-contact">
+            <strong>Liên hệ</strong>
+            <a href="mailto:nhom4@gmail.com">nhom4@gmail.com</a>
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=69%2F68%20%C4%90%E1%BA%B7ng%20Th%C3%B9y%20Tr%C3%A2m%2C%20Ph%C6%B0%E1%BB%9Dng%20B%C3%ACnh%20L%E1%BB%A3i%2C%20TP.%20H%E1%BB%93%20Ch%C3%AD%20Minh"
+              target="_blank"
+              rel="noreferrer"
+            >
+              69/68 Đặng Thùy Trâm<br />Phường Bình Lợi, TP. Hồ Chí Minh
+            </a>
+          </div>
         </div>
         <div className="footer-bottom">© 2026 Chợ Hời · Mua bán gần nhà, an tâm hơn mỗi ngày</div>
       </footer>
       <nav className="mobile-bottom-nav" aria-label="Điều hướng di động">
         <button className={view === 'home' || view === 'search' ? 'mobile-nav-active' : ''} onClick={() => navigate('home')}><Search size={19} /><span>Khám phá</span></button>
         <button className={view === 'favorites' ? 'mobile-nav-active' : ''} onClick={() => navigate('favorites')}><Heart size={19} /><span>Đã lưu</span></button>
-        <button className="mobile-create" onClick={() => navigate('sell')}><Plus size={21} /><span>Đăng tin</span></button>
+        <button className="mobile-create" onClick={onStartNewListing}><Plus size={21} /><span>Đăng tin</span></button>
         <button className={view === 'messages' ? 'mobile-nav-active' : ''} onClick={() => navigate('messages')}><MessageCircle size={19} /><span>Hộp thư</span></button>
         <button className={view === 'profile' ? 'mobile-nav-active' : ''} onClick={() => navigate('profile')}><UserRound size={19} /><span>Tôi</span></button>
       </nav>
-      <FloatingPromotions onNavigate={navigate} view={view} />
+      <ScrollToTopButton />
     </div>
   )
 }

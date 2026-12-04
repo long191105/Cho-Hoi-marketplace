@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,12 +21,17 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.demo.dto.CreateListingRequest;
 import com.example.demo.dto.ListingResponse;
 import com.example.demo.dto.PhoneResponse;
+import com.example.demo.model.ChatConversation;
 import com.example.demo.model.Listing;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
+import com.example.demo.model.UserNotificationType;
 import com.example.demo.model.UserAccount;
 import com.example.demo.repository.CategoryRepository;
+import com.example.demo.repository.ChatConversationRepository;
+import com.example.demo.repository.ListingReportRepository;
 import com.example.demo.repository.ListingRepository;
+import com.example.demo.repository.UserNotificationRepository;
 
 @Service
 public class ListingService {
@@ -34,18 +40,30 @@ public class ListingService {
 
     private final ListingRepository listingRepository;
     private final CategoryRepository categoryRepository;
+    private final ChatConversationRepository chatConversationRepository;
+    private final ListingReportRepository listingReportRepository;
+    private final UserNotificationRepository userNotificationRepository;
     private final CurrentUserService currentUserService;
     private final ListingDraftService listingDraftService;
+    private final UserNotificationService notificationService;
 
     public ListingService(
             ListingRepository listingRepository,
             CategoryRepository categoryRepository,
+            ChatConversationRepository chatConversationRepository,
+            ListingReportRepository listingReportRepository,
+            UserNotificationRepository userNotificationRepository,
             CurrentUserService currentUserService,
-            ListingDraftService listingDraftService) {
+            ListingDraftService listingDraftService,
+            UserNotificationService notificationService) {
         this.listingRepository = listingRepository;
         this.categoryRepository = categoryRepository;
+        this.chatConversationRepository = chatConversationRepository;
+        this.listingReportRepository = listingReportRepository;
+        this.userNotificationRepository = userNotificationRepository;
         this.currentUserService = currentUserService;
         this.listingDraftService = listingDraftService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +81,7 @@ public class ListingService {
         if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Giá tối thiểu không thể lớn hơn giá tối đa.");
         }
+
         ListingCondition parsedCondition = parseCondition(condition);
         Pageable pageable = PageRequest.of(page, size, sortOrder(sort));
         String normalizedKeyword = blankToNull(keyword);
@@ -81,12 +100,12 @@ public class ListingService {
                                                 root.get("description")),
                                         " "),
                                 criteriaBuilder.concat(
-                                        criteriaBuilder.concat(root.get("category"), " "),
+                                        criteriaBuilder.concat(root.get("category").get("name"), " "),
                                         root.get("location"))));
                 predicates.add(criteriaBuilder.like(searchableText, pattern));
             }
             if (normalizedCategory != null) {
-                predicates.add(criteriaBuilder.equal(root.get("category"), normalizedCategory));
+                predicates.add(criteriaBuilder.equal(root.get("category").get("name"), normalizedCategory));
             }
             if (normalizedLocation != null) {
                 predicates.add(criteriaBuilder.like(
@@ -107,6 +126,16 @@ public class ListingService {
         return listingRepository.findAll(specification, pageable).map(ListingResponse::from);
     }
 
+    @Transactional(readOnly = true)
+    public long countByStatusAndCreatedAtBetween(ListingStatus status, Instant from, Instant to) {
+        return listingRepository.countByStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(status, from, to);
+    }
+
+    @Transactional(readOnly = true)
+    public long countListingsBySeller(Long sellerId) {
+        return listingRepository.countBySellerIdAndSellerRemovedFalseAndStatusNot(sellerId, ListingStatus.DELETED);
+    }
+
     @Transactional
     public ListingResponse getActiveListing(Long id) {
         Listing listing = listingRepository.findById(id)
@@ -118,10 +147,19 @@ public class ListingService {
 
     @Transactional(readOnly = true)
     public PhoneResponse getSellerPhone(Long id) {
-        currentUserService.requireUser();
+        var currentUser = currentUserService.requireUser();
         Listing listing = listingRepository.findById(id)
                 .filter(item -> item.getStatus() == ListingStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng."));
+        Long sellerId = listing.getSeller().getId();
+        if (!sellerId.equals(currentUser.getId())) {
+            boolean approved = chatConversationRepository.findByBuyerIdAndListingId(currentUser.getId(), listing.getId())
+                    .map(com.example.demo.model.ChatConversation::isSellerContactApproved)
+                    .orElse(false);
+            if (!approved) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Người bán chưa xác nhận yêu cầu liên hệ.");
+            }
+        }
         String phone = listing.getContactPhone();
         if (phone == null || phone.isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Người bán chưa cung cấp số điện thoại.");
@@ -136,9 +174,12 @@ public class ListingService {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Listing> result;
         if (status == null || status.isBlank()) {
-            result = listingRepository.findAllBySellerId(user.getId(), pageable);
+            result = listingRepository.findAllBySellerIdAndSellerRemovedFalseAndStatusNot(
+                    user.getId(), ListingStatus.DELETED, pageable);
         } else {
-            result = listingRepository.findAllBySellerIdAndStatus(user.getId(), parseStatus(status), pageable);
+            ListingStatus requestedStatus = parseStatus(status);
+            if (requestedStatus == ListingStatus.DELETED) return Page.empty(pageable);
+            result = listingRepository.findAllBySellerIdAndStatusAndSellerRemovedFalse(user.getId(), requestedStatus, pageable);
         }
         return result.map(ListingResponse::from);
     }
@@ -146,9 +187,9 @@ public class ListingService {
     @Transactional
     public ListingResponse create(CreateListingRequest request) {
         UserAccount seller = currentUserService.requireUser();
-        if (!categoryRepository.existsByNameIgnoreCase(request.category().trim())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Danh mục không tồn tại hoặc đã bị tắt.");
-        }
+        var category = categoryRepository.findByNameIgnoreCaseAndActiveTrue(request.category().trim())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Danh mục không tồn tại hoặc đã bị tắt."));
         if (request.giveaway() && request.price().compareTo(BigDecimal.ZERO) != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tin tặng miễn phí phải có giá bằng 0.");
         }
@@ -166,11 +207,13 @@ public class ListingService {
         String initials = initials(seller.getFullName());
         Listing listing = new Listing(
                 request.title().trim(),
-                request.category().trim(),
+                category,
                 request.price(),
                 request.condition(),
                 request.location().trim(),
-                request.contactPhone().trim(),
+                request.contactPhone() == null || request.contactPhone().isBlank()
+                        ? null
+                        : request.contactPhone().trim(),
                 request.image().trim(),
                 images,
                 seller.getFullName(),
@@ -194,6 +237,9 @@ public class ListingService {
         UserAccount user = currentUserService.requireUser();
         Listing listing = listingRepository.findByIdAndSellerId(id, user.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng của bạn."));
+        if (listing.isSellerRemoved()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tin đã được gỡ khỏi danh sách.");
+        }
         if (listing.getStatus() == ListingStatus.PENDING
                 || listing.getStatus() == ListingStatus.REJECTED
                 || listing.getStatus() == ListingStatus.EXPIRED
@@ -205,6 +251,22 @@ public class ListingService {
         }
         listing.changeStatus(requestedStatus, null);
         return ListingResponse.from(listing);
+    }
+
+    @Transactional
+    public void deleteOwnListing(Long id) {
+        UserAccount user = currentUserService.requireUser();
+        Listing listing = listingRepository.findByIdAndSellerId(id, user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin đăng của bạn."));
+        if (listing.getStatus() == ListingStatus.REJECTED) {
+            deleteRejectedListingAndRelatedData(listing);
+            return;
+        }
+        if (listing.getStatus() != ListingStatus.HIDDEN && listing.getStatus() != ListingStatus.SOLD) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Chỉ tin đã ẩn, đã bán hoặc bị từ chối mới có thể xóa.");
+        }
+        listing.markRemovedBySeller();
     }
 
     @Transactional(readOnly = true)
@@ -222,7 +284,31 @@ public class ListingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tin đăng này đã được xử lý.");
         }
         listing.changeStatus(status, reason);
+        notificationService.notifyListingStatus(listing.getSeller(), listing, status, reason);
         return ListingResponse.from(listing);
+    }
+
+    public void deleteRejectedListingAndRelatedData(Listing listing) {
+        if (listing.getStatus() != ListingStatus.REJECTED) {
+            throw new IllegalArgumentException("Only rejected listings can be permanently deleted.");
+        }
+        Long listingId = listing.getId();
+        List<ChatConversation> conversations = chatConversationRepository.findAllByListingId(listingId);
+        List<String> conversationIds = conversations.stream()
+                .map(ChatConversation::getId)
+                .map(String::valueOf)
+                .toList();
+
+        if (!conversationIds.isEmpty()) {
+            userNotificationRepository.deleteAllByTargetIdInAndType(
+                    conversationIds, UserNotificationType.NEW_MESSAGE);
+            chatConversationRepository.deleteAll(conversations);
+        }
+        userNotificationRepository.deleteAllByTargetIdAndTypeIn(
+                listingId.toString(),
+                List.of(UserNotificationType.LISTING_APPROVED, UserNotificationType.LISTING_REJECTED));
+        listingReportRepository.deleteAllByListingId(listingId);
+        listingRepository.delete(listing);
     }
 
     public Listing getListingForFavorite(Long id) {

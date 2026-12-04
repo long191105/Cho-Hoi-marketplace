@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.chat.ChatWebSocketHandler;
 import com.example.demo.dto.ChatConversationResponse;
 import com.example.demo.dto.ChatMessageResponse;
 import com.example.demo.dto.ChatReviewRequest;
@@ -30,10 +31,15 @@ import jakarta.validation.Valid;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatWebSocketHandler chatWebSocketHandler;
     private final CallIceServerService callIceServerService;
 
-    public ChatController(ChatService chatService, CallIceServerService callIceServerService) {
+    public ChatController(
+            ChatService chatService,
+            ChatWebSocketHandler chatWebSocketHandler,
+            CallIceServerService callIceServerService) {
         this.chatService = chatService;
+        this.chatWebSocketHandler = chatWebSocketHandler;
         this.callIceServerService = callIceServerService;
     }
 
@@ -59,7 +65,10 @@ public class ChatController {
 
     @PostMapping("/conversations/{conversationId}/sold")
     public ChatConversationResponse confirmSale(@PathVariable String conversationId) {
-        return chatService.confirmSale(parseId(conversationId, "cuộc trò chuyện"));
+        Long id = parseId(conversationId, "cuộc trò chuyện");
+        ChatConversationResponse confirmedSale = chatService.confirmSale(id);
+        chatWebSocketHandler.broadcastSaleConfirmed(id);
+        return confirmedSale;
     }
 
     @GetMapping("/conversations/{conversationId}/reviews")

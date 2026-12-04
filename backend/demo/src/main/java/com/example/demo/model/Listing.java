@@ -31,8 +31,9 @@ public class Listing {
     @Column(nullable = false, length = 150)
     private String title;
 
-    @Column(nullable = false, length = 80)
-    private String category;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private Category category;
 
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
@@ -87,6 +88,9 @@ public class Listing {
     @Column(nullable = false, columnDefinition = "boolean not null default false")
     private boolean giveaway;
 
+    @Column(name = "seller_removed", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean sellerRemoved;
+
     @Column(name = "specs_text", nullable = false, columnDefinition = "text")
     private String specsText = "";
 
@@ -102,7 +106,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -120,7 +124,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -139,7 +143,7 @@ public class Listing {
 
     public Listing(
             String title,
-            String category,
+            Category category,
             BigDecimal price,
             ListingCondition condition,
             String location,
@@ -181,6 +185,10 @@ public class Listing {
     }
 
     public String getCategory() {
+        return category.getName();
+    }
+
+    public Category getCategoryEntity() {
         return category;
     }
 
@@ -248,6 +256,10 @@ public class Listing {
         return giveaway;
     }
 
+    public boolean isSellerRemoved() {
+        return sellerRemoved;
+    }
+
     public String getSpecsText() {
         return specsText;
     }
@@ -267,5 +279,9 @@ public class Listing {
     public void changeStatus(ListingStatus status, String reviewReason) {
         this.status = status;
         this.reviewReason = reviewReason;
+    }
+
+    public void markRemovedBySeller() {
+        this.sellerRemoved = true;
     }
 }

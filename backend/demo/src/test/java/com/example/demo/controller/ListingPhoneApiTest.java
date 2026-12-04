@@ -21,15 +21,21 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.example.demo.model.Listing;
+import com.example.demo.support.TestDataFactory;
+import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ListingCondition;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
 import com.example.demo.model.UserRole;
 import com.example.demo.repository.CategoryRepository;
+import com.example.demo.repository.ChatConversationRepository;
+import com.example.demo.repository.ListingReportRepository;
 import com.example.demo.repository.ListingRepository;
+import com.example.demo.repository.UserNotificationRepository;
 import com.example.demo.service.CurrentUserService;
 import com.example.demo.service.ListingDraftService;
 import com.example.demo.service.ListingService;
+import com.example.demo.service.UserNotificationService;
 
 class ListingPhoneApiTest {
 
@@ -37,6 +43,7 @@ class ListingPhoneApiTest {
     private static final String PHONE = "0912345678";
 
     private final ListingRepository listingRepository = mock(ListingRepository.class);
+    private final ChatConversationRepository chatConversationRepository = mock(ChatConversationRepository.class);
     private final CurrentUserService currentUserService = mock(CurrentUserService.class);
     private final UserAccount member = new UserAccount("Nguyen Long", "long@example.com", "hashed", null, UserRole.MEMBER);
 
@@ -48,7 +55,7 @@ class ListingPhoneApiTest {
         ReflectionTestUtils.setField(member, "id", 7L);
         listing = new Listing(
                 "Máy ảnh film Canon AE-1",
-                "Điện tử",
+                TestDataFactory.category("Điện tử"),
                 BigDecimal.valueOf(3_900_000),
                 ListingCondition.USED,
                 "Quận 3, TP. Hồ Chí Minh",
@@ -66,8 +73,12 @@ class ListingPhoneApiTest {
         ListingService listingService = new ListingService(
                 listingRepository,
                 mock(CategoryRepository.class),
+                chatConversationRepository,
+                mock(ListingReportRepository.class),
+                mock(UserNotificationRepository.class),
                 currentUserService,
-                mock(ListingDraftService.class));
+                mock(ListingDraftService.class),
+                mock(UserNotificationService.class));
         ListingController listingController = new ListingController(
                 listingService,
                 mock(ListingDraftService.class));
@@ -78,6 +89,36 @@ class ListingPhoneApiTest {
     void activeListingReturnsContactPhone() throws Exception {
         listing.changeStatus(ListingStatus.ACTIVE, null);
         when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+
+        mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value(PHONE));
+    }
+
+    @Test
+    void buyerCannotRevealPhoneUntilSellerApprovesContact() throws Exception {
+        UserAccount buyer = new UserAccount("Buyer", "buyer@example.test", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(buyer, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        listing.changeStatus(ListingStatus.ACTIVE, null);
+        when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+        when(chatConversationRepository.findByBuyerIdAndListingId(8L, LISTING_ID)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
+                .andExpect(status().isForbidden())
+                .andExpect(content().string(not(containsString(PHONE))));
+    }
+
+    @Test
+    void buyerCanRevealPhoneAfterSellerApprovesContact() throws Exception {
+        UserAccount buyer = new UserAccount("Buyer", "buyer@example.test", "hashed", null, UserRole.MEMBER);
+        ReflectionTestUtils.setField(buyer, "id", 8L);
+        when(currentUserService.requireUser()).thenReturn(buyer);
+        listing.changeStatus(ListingStatus.ACTIVE, null);
+        when(listingRepository.findById(LISTING_ID)).thenReturn(Optional.of(listing));
+        ChatConversation conversation = new ChatConversation(listing, buyer, member);
+        conversation.approveSellerContact();
+        when(chatConversationRepository.findByBuyerIdAndListingId(8L, LISTING_ID)).thenReturn(Optional.of(conversation));
 
         mockMvc.perform(get("/api/listings/{id}/phone", LISTING_ID))
                 .andExpect(status().isOk())

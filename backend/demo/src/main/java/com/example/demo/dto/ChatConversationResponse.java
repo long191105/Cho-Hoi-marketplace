@@ -17,6 +17,7 @@ public record ChatConversationResponse(
         Instant updatedAt,
         long unreadCount,
         boolean currentUserIsSeller,
+        boolean sellerContactApproved,
         boolean saleConfirmed,
         boolean listingSold) {
 }

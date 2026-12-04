@@ -37,14 +37,20 @@ public class ChatConversation {
     @JoinColumn(name = "seller_id", nullable = false)
     private UserAccount seller;
 
+    @Column(name = "user_1_id", nullable = false)
+    private Long user1Id;
+
+    @Column(name = "user_2_id", nullable = false)
+    private Long user2Id;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
 
-    @Column(name = "sale_confirmed_at")
-    private Instant saleConfirmedAt;
+    @Column(name = "seller_contact_approved", nullable = false, columnDefinition = "boolean not null default false")
+    private boolean sellerContactApproved;
 
     protected ChatConversation() {
     }
@@ -53,6 +59,8 @@ public class ChatConversation {
         this.listing = listing;
         this.buyer = buyer;
         this.seller = seller;
+        this.user1Id = Math.min(buyer.getId(), seller.getId());
+        this.user2Id = Math.max(buyer.getId(), seller.getId());
     }
 
     public Long getId() {
@@ -75,13 +83,12 @@ public class ChatConversation {
         return updatedAt;
     }
 
-    public Instant getSaleConfirmedAt() {
-        return saleConfirmedAt;
+    public boolean isSellerContactApproved() {
+        return sellerContactApproved;
     }
 
-    public void confirmSale() {
-        saleConfirmedAt = Instant.now();
-        touch();
+    public void approveSellerContact() {
+        sellerContactApproved = true;
     }
 
     public void touch() {

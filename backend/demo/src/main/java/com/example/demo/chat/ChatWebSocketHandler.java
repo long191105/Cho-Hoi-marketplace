@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -60,6 +61,13 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         this.objectMapper = objectMapper;
     }
 
+    public void broadcastSaleConfirmed(Long conversationId) {
+        Set<Long> participants = chatService.getParticipantIds(conversationId);
+        broadcast(participants, Map.of(
+                "type", "sale-confirmed",
+                "conversationId", conversationId.toString()));
+    }
+
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         if (message.getPayload().length() > MAX_PAYLOAD_LENGTH) {
@@ -80,12 +88,28 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        UserAccount user = (UserAccount) session.getAttributes().get(USER_ATTRIBUTE);
-        if (user == null) {
+        UserAccount connectedUser = (UserAccount) session.getAttributes().get(USER_ATTRIBUTE);
+        if (connectedUser == null) {
             authenticate(session, request);
             return;
         }
 
+        UserAccount user;
+        try {
+            user = (UserAccount) userDetailsService.loadUserByUsername(connectedUser.getEmail());
+        } catch (AuthenticationException exception) {
+            sendError(session, "Tài khoản không còn quyền sử dụng hộp thư.");
+            closeQuietly(session, CloseStatus.POLICY_VIOLATION);
+            removeSession(session);
+            return;
+        }
+        if (!user.isEnabled()) {
+            sendError(session, "Tài khoản đang bị khóa và không thể sử dụng hộp thư.");
+            closeQuietly(session, CloseStatus.POLICY_VIOLATION);
+            removeSession(session);
+            return;
+        }
+        session.getAttributes().put(USER_ATTRIBUTE, user);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
         SecurityContextHolder.setContext(context);
@@ -98,6 +122,10 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
     private void handleAuthenticatedMessage(WebSocketSession session, JsonNode request) throws IOException {
         String type = request.path("type").asString("");
+        if ("contact-approve".equals(type)) {
+            handleContactApproval(session, request);
+            return;
+        }
         if (CALL_EVENT_TYPES.contains(type)) {
             handleCallSignal(session, request, type);
             return;
@@ -120,6 +148,14 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                         optionalNumber(request, "latitude"),
                         optionalNumber(request, "longitude"),
                         request.path("mapUrl").asString(""));
+            } else if ("IMAGE".equals(messageType) || "VIDEO".equals(messageType)) {
+                savedMessage = chatService.sendMediaMessage(
+                        conversationId,
+                        content,
+                        request.path("mediaUrl").asString(""),
+                        "IMAGE".equals(messageType)
+                                ? com.example.demo.model.ChatMessageType.IMAGE
+                                : com.example.demo.model.ChatMessageType.VIDEO);
             } else {
                 sendError(session, "Loại tin nhắn không được hỗ trợ.");
                 return;
@@ -128,12 +164,31 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             broadcast(participants, Map.of("type", "message", "message", savedMessage));
         } catch (ResponseStatusException exception) {
             sendError(session, exception.getReason() == null ? "Không thể gửi tin nhắn." : exception.getReason());
+        } catch (DataIntegrityViolationException exception) {
+            logger.error("Could not persist a chat message; check the chat database migrations.", exception);
+            sendError(session, "Không thể lưu tin nhắn. Hãy kiểm tra schema cơ sở dữ liệu; ảnh/video cần migration V21.");
+        }
+    }
+
+    private void handleContactApproval(WebSocketSession session, JsonNode request) throws IOException {
+        long conversationId = request.path("conversationId").asLong(0);
+        try {
+            var conversation = chatService.approveSellerContact(conversationId);
+            Set<Long> participants = chatService.getParticipantIds(conversationId);
+            broadcast(participants, Map.of(
+                    "type", "contact-approved",
+                    "conversationId", conversation.id()));
+        } catch (ResponseStatusException exception) {
+            sendError(session, exception.getReason() == null
+                    ? "Không thể xác nhận yêu cầu liên hệ."
+                    : exception.getReason());
         }
     }
 
     private void handleCallSignal(WebSocketSession session, JsonNode request, String type) throws IOException {
         long conversationId = request.path("conversationId").asLong(0);
         try {
+            chatService.requireSellerContactApproval(conversationId);
             Set<Long> participants = chatService.getParticipantIds(conversationId);
             Long senderId = (Long) session.getAttributes().get(USER_ID_ATTRIBUTE);
             if (senderId == null) {

@@ -27,38 +27,53 @@ import com.example.demo.model.ChatConversation;
 import com.example.demo.model.ChatMessage;
 import com.example.demo.model.ChatMessageType;
 import com.example.demo.model.ChatReview;
+import com.example.demo.model.ChatSale;
 import com.example.demo.model.Listing;
 import com.example.demo.model.ListingStatus;
 import com.example.demo.model.UserAccount;
 import com.example.demo.repository.ChatConversationRepository;
 import com.example.demo.repository.ChatMessageRepository;
 import com.example.demo.repository.ChatReviewRepository;
+import com.example.demo.repository.ChatSaleRepository;
 import com.example.demo.repository.ListingRepository;
 import com.example.demo.repository.UserAccountRepository;
 
 @Service
 public class ChatService {
 
+    private static final Duration REVIEW_WINDOW = Duration.ofMinutes(1);
+    private static final Set<ChatMessageType> CONTACT_REQUEST_MESSAGE_TYPES = Set.of(
+            ChatMessageType.TEXT,
+            ChatMessageType.LOCATION,
+            ChatMessageType.IMAGE,
+            ChatMessageType.VIDEO);
+
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
     private final ChatReviewRepository reviewRepository;
+    private final ChatSaleRepository saleRepository;
     private final ListingRepository listingRepository;
     private final UserAccountRepository userAccountRepository;
     private final CurrentUserService currentUserService;
+    private final UserNotificationService notificationService;
 
     public ChatService(
             ChatConversationRepository conversationRepository,
             ChatMessageRepository messageRepository,
             ChatReviewRepository reviewRepository,
+            ChatSaleRepository saleRepository,
             ListingRepository listingRepository,
             UserAccountRepository userAccountRepository,
-            CurrentUserService currentUserService) {
+            CurrentUserService currentUserService,
+            UserNotificationService notificationService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.reviewRepository = reviewRepository;
+        this.saleRepository = saleRepository;
         this.listingRepository = listingRepository;
         this.userAccountRepository = userAccountRepository;
         this.currentUserService = currentUserService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -66,7 +81,7 @@ public class ChatService {
         UserAccount user = currentUserService.requireUser();
         return conversationRepository.findByBuyerIdOrSellerIdOrderByUpdatedAtDesc(user.getId(), user.getId())
                 .stream()
-                .map(conversation -> toResponse(conversation, user))
+                .map(conversation -> toResponse(conversation, user, true))
                 .toList();
     }
 
@@ -81,9 +96,11 @@ public class ChatService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bạn không thể tự bắt đầu cuộc trò chuyện với tin đăng của mình.");
         }
 
-        ChatConversation conversation = conversationRepository.findByListingIdAndBuyerId(listingId, buyer.getId())
-                .orElseGet(() -> conversationRepository.save(new ChatConversation(listing, buyer, seller)));
-        return toResponse(conversation, buyer);
+        ChatConversation conversation = conversationRepository.findByBuyerIdAndListingId(buyer.getId(), listing.getId())
+                .orElseGet(() -> new ChatConversation(listing, buyer, seller));
+        conversation.touch();
+        conversation = conversationRepository.save(conversation);
+        return toResponse(conversation, buyer, false);
     }
 
     @Transactional
@@ -101,7 +118,7 @@ public class ChatService {
     public ChatMessageResponse sendMessage(Long conversationId, String content) {
         UserAccount sender = currentUserService.requireUser();
         String normalizedContent = validateContent(content == null ? "" : content.trim());
-        ChatConversation conversation = requireParticipant(conversationId, sender);
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
         ChatMessage message = messageRepository.save(new ChatMessage(
                 conversation,
                 sender,
@@ -112,6 +129,7 @@ public class ChatService {
                 null));
         conversation.touch();
         conversationRepository.save(conversation);
+        notificationService.notifyNewMessage(otherParticipant(conversation, sender), conversation, sender, normalizedContent);
         return ChatMessageResponse.from(message);
     }
 
@@ -129,7 +147,7 @@ public class ChatService {
                 || (latitude != null && (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tọa độ vị trí không hợp lệ.");
         }
-        ChatConversation conversation = requireParticipant(conversationId, sender);
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
         ChatMessage message = messageRepository.save(new ChatMessage(
                 conversation,
                 sender,
@@ -140,14 +158,97 @@ public class ChatService {
                 normalizedMapUrl));
         conversation.touch();
         conversationRepository.save(conversation);
+        notificationService.notifyNewMessage(otherParticipant(conversation, sender), conversation, sender, normalizedContent);
         return ChatMessageResponse.from(message);
+    }
+
+    @Transactional
+    public ChatMessageResponse sendMediaMessage(
+            Long conversationId,
+            String content,
+            String mediaUrl,
+            ChatMessageType mediaType) {
+        if (mediaType != ChatMessageType.IMAGE && mediaType != ChatMessageType.VIDEO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại media không hợp lệ.");
+        }
+        UserAccount sender = currentUserService.requireUser();
+        String normalizedUrl = validateMediaUrl(mediaUrl);
+        String normalizedContent = content == null || content.isBlank()
+                ? (mediaType == ChatMessageType.IMAGE ? "Đã gửi ảnh" : "Đã gửi video")
+                : validateContent(content.trim());
+        ChatConversation conversation = requireParticipantForMessage(conversationId, sender);
+        ChatMessage message = messageRepository.save(new ChatMessage(
+                conversation,
+                sender,
+                normalizedContent,
+                mediaType,
+                null,
+                null,
+                normalizedUrl));
+        conversation.touch();
+        conversationRepository.save(conversation);
+        notificationService.notifyNewMessage(
+                otherParticipant(conversation, sender),
+                conversation,
+                sender,
+                normalizedContent);
+        return ChatMessageResponse.from(message);
+    }
+
+    private static UserAccount otherParticipant(ChatConversation conversation, UserAccount sender) {
+        return conversation.getBuyer().getId().equals(sender.getId())
+                ? conversation.getSeller()
+                : conversation.getBuyer();
+    }
+
+    @Transactional
+    public ChatConversationResponse approveSellerContact(Long conversationId) {
+        UserAccount seller = currentUserService.requireUser();
+        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện."));
+        if (!conversation.getSeller().getId().equals(seller.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ người bán mới có thể xác nhận yêu cầu liên hệ.");
+        }
+        conversation.approveSellerContact();
+        conversationRepository.save(conversation);
+        return toResponse(conversation, seller, false);
+    }
+
+    @Transactional(readOnly = true)
+    public void requireSellerContactApproval(Long conversationId) {
+        UserAccount user = currentUserService.requireUser();
+        ChatConversation conversation = requireParticipant(conversationId, user);
+        if (!conversation.isSellerContactApproved()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Người bán chưa xác nhận yêu cầu liên hệ.");
+        }
+    }
+
+    private ChatConversation requireParticipantForMessage(Long conversationId, UserAccount user) {
+        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện."));
+        if (!conversation.getBuyer().getId().equals(user.getId())
+                && !conversation.getSeller().getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc trò chuyện.");
+        }
+        if (conversation.getBuyer().getId().equals(user.getId())
+                && !conversation.isSellerContactApproved()
+                && messageRepository.countByConversationIdAndListingIdAndSenderIdAndMessageTypeIn(
+                        conversationId,
+                        conversation.getListing().getId(),
+                        user.getId(),
+                        CONTACT_REQUEST_MESSAGE_TYPES) >= 3) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Bạn đã gửi tối đa 3 tin nhắn. Hãy đợi người bán xác nhận muốn liên hệ.");
+        }
+        return conversation;
     }
 
     @Transactional
     public ChatConversationResponse confirmSale(Long conversationId) {
         UserAccount seller = currentUserService.requireUser();
         ChatConversation conversation = requireParticipant(conversationId, seller);
-        if (!conversation.getSeller().getId().equals(seller.getId())) {
+        if (!conversation.getListing().getSeller().getId().equals(seller.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ người đăng tin mới có thể xác nhận đã bán.");
         }
         Listing listing = listingRepository.findByIdForUpdate(conversation.getListing().getId())
@@ -155,12 +256,13 @@ public class ChatService {
         if (!listing.getSeller().getId().equals(seller.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không phải người đăng tin này.");
         }
-        if (conversation.getSaleConfirmedAt() != null || listing.getStatus() != ListingStatus.ACTIVE) {
+        if (saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId())
+                || listing.getStatus() != ListingStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tin đăng đã được bán hoặc không còn hiển thị.");
         }
         listing.changeStatus(ListingStatus.SOLD, null);
-        conversation.confirmSale();
-        return toResponse(conversation, seller);
+        saleRepository.save(new ChatSale(conversation, listing));
+        return toResponse(conversation, seller, false);
     }
 
     @Transactional(readOnly = true)
@@ -172,10 +274,12 @@ public class ChatService {
 
     @Transactional(readOnly = true)
     public List<ChatReviewResponse> getPublishedReviewsForUser(Long userId) {
-        Instant unlockAt = Instant.now().minus(Duration.ofHours(48));
+        Instant now = Instant.now();
         return reviewRepository.findByRevieweeIdOrderByCreatedAtDesc(userId).stream()
-                .filter(review -> !review.getCreatedAt().isAfter(unlockAt)
-                        || reviewRepository.countByConversationId(review.getConversation().getId()) == 2)
+                .filter(review -> saleRepository.findByConversationIdAndListingId(
+                                review.getConversation().getId(), review.getListing().getId())
+                        .map(sale -> !now.isBefore(reviewDeadline(sale)))
+                        .orElse(false))
                 .map(ChatReviewResponse::from)
                 .toList();
     }
@@ -184,22 +288,31 @@ public class ChatService {
     public ChatReviewStatusResponse submitReview(Long conversationId, ChatReviewRequest request) {
         UserAccount reviewer = currentUserService.requireUser();
         ChatConversation conversation = requireParticipant(conversationId, reviewer);
-        if (conversation.getSaleConfirmedAt() == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ có thể đánh giá sau khi người bán xác nhận đã bán trong cuộc trò chuyện này.");
+        Listing listing = conversation.getListing();
+        ChatSale sale = saleRepository.findByConversationIdAndListingId(conversation.getId(), listing.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Chỉ có thể đánh giá sau khi người bán xác nhận đã bán trong cuộc trò chuyện này."));
+        if (!Instant.now().isBefore(reviewDeadline(sale))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Đã hết thời hạn 1 phút để đánh giá giao dịch.");
         }
-        if (reviewRepository.findByConversationIdAndReviewerId(conversationId, reviewer.getId()).isPresent()) {
+        if (reviewRepository.findByConversationIdAndListingIdAndReviewerId(
+                conversationId, listing.getId(), reviewer.getId()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bạn đã gửi đánh giá cho giao dịch này.");
         }
 
-        boolean isSeller = conversation.getSeller().getId().equals(reviewer.getId());
+        boolean isSeller = listing.getSeller().getId().equals(reviewer.getId());
         int rating = request.rating();
         List<String> tags = request.tags() == null ? List.of() : new ArrayList<>(request.tags());
         List<String> images = request.images() == null ? List.of() : new ArrayList<>(request.images());
         String comment = request.comment() == null ? "" : request.comment().trim();
         validateReview(isSeller, rating, comment, tags, images);
-        UserAccount reviewee = isSeller ? conversation.getBuyer() : conversation.getSeller();
+        UserAccount reviewee = otherParticipant(conversation, reviewer);
         reviewRepository.save(new ChatReview(
                 conversation,
+                listing,
                 reviewer,
                 reviewee,
                 rating,
@@ -210,25 +323,32 @@ public class ChatService {
     }
 
     private ChatReviewStatusResponse toReviewStatus(ChatConversation conversation, UserAccount reviewer) {
-        boolean eligible = conversation.getSaleConfirmedAt() != null;
-        List<ChatReview> reviews = eligible
-                ? reviewRepository.findByConversationIdOrderByCreatedAtAsc(conversation.getId())
+        Listing listing = conversation.getListing();
+        var sale = saleRepository.findByConversationIdAndListingId(conversation.getId(), listing.getId());
+        Instant reviewDeadline = sale.map(ChatService::reviewDeadline).orElse(null);
+        Instant now = Instant.now();
+        boolean eligible = reviewDeadline != null && now.isBefore(reviewDeadline);
+        List<ChatReview> reviews = sale.isPresent()
+                ? reviewRepository.findByConversationIdAndListingIdOrderByCreatedAtAsc(
+                        conversation.getId(), listing.getId())
                 : List.of();
         ChatReview ownReview = reviews.stream()
                 .filter(review -> review.getReviewer().getId().equals(reviewer.getId()))
                 .findFirst()
                 .orElse(null);
-        boolean publishAll = reviews.size() == 2;
-        Instant unlockAt = Instant.now().minus(Duration.ofHours(48));
-        List<ChatReviewResponse> publishedReviews = reviews.stream()
-                .filter(review -> publishAll || !review.getCreatedAt().isAfter(unlockAt))
-                .map(ChatReviewResponse::from)
-                .toList();
+        List<ChatReviewResponse> publishedReviews = eligible
+                ? List.of()
+                : reviews.stream().map(ChatReviewResponse::from).toList();
         return new ChatReviewStatusResponse(
                 eligible,
                 ownReview != null,
                 ownReview == null ? null : ChatReviewResponse.from(ownReview),
-                publishedReviews);
+                publishedReviews,
+                reviewDeadline);
+    }
+
+    private static Instant reviewDeadline(ChatSale sale) {
+        return sale.getConfirmedAt().plus(REVIEW_WINDOW);
     }
 
     private static void validateReview(boolean isSeller, int rating, String comment, List<String> tags, List<String> images) {
@@ -399,17 +519,23 @@ public class ChatService {
         return conversation;
     }
 
-    private ChatConversationResponse toResponse(ChatConversation conversation, UserAccount currentUser) {
+    private ChatConversationResponse toResponse(
+            ChatConversation conversation,
+            UserAccount currentUser,
+            boolean preferLastMessageProduct) {
         UserAccount participant = conversation.getBuyer().getId().equals(currentUser.getId())
                 ? conversation.getSeller()
                 : conversation.getBuyer();
-        String lastMessage = messageRepository.findFirstByConversationIdOrderBySentAtDesc(conversation.getId())
-                .map(ChatMessage::getContent)
-                .orElse("");
+        var latestMessage = messageRepository.findFirstByConversationIdOrderBySentAtDesc(conversation.getId());
+        String lastMessage = latestMessage.map(ChatMessage::getContent).orElse("");
         long unreadCount = messageRepository.countUnreadByConversationAndUser(
                 conversation.getId(),
                 currentUser.getId());
-        Listing listing = conversation.getListing();
+        Listing listing = preferLastMessageProduct
+                ? latestMessage.map(ChatMessage::getListing)
+                        .filter(java.util.Objects::nonNull)
+                        .orElse(conversation.getListing())
+                : conversation.getListing();
         return new ChatConversationResponse(
                 conversation.getId().toString(),
                 listing.getId().toString(),
@@ -423,8 +549,9 @@ public class ChatService {
                 lastMessage,
                 conversation.getUpdatedAt(),
                 unreadCount,
-                conversation.getSeller().getId().equals(currentUser.getId()),
-                conversation.getSaleConfirmedAt() != null,
+                listing.getSeller().getId().equals(currentUser.getId()),
+                conversation.isSellerContactApproved(),
+                saleRepository.existsByConversationIdAndListingId(conversation.getId(), listing.getId()),
                 listing.getStatus() == ListingStatus.SOLD);
     }
 
@@ -471,6 +598,24 @@ public class ChatService {
             return uri.toASCIIString();
         } catch (URISyntaxException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ liên kết Google Maps an toàn (HTTPS).", exception);
+        }
+    }
+
+    private static String validateMediaUrl(String value) {
+        if (value == null || value.isBlank() || value.length() > 2000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Liên kết media không hợp lệ.");
+        }
+        try {
+            URI uri = new URI(value.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme())
+                    || uri.getHost() == null
+                    || uri.getUserInfo() != null
+                    || uri.getPort() != -1) {
+                throw new URISyntaxException(value, "URL is not secure");
+            }
+            return uri.toASCIIString();
+        } catch (URISyntaxException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ media HTTPS.", exception);
         }
     }
 }

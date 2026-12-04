@@ -24,7 +24,7 @@ export class MarketplaceService {
   }
 
   getListings(): Listing[] {
-    return [...this.listings]
+    return this.listings.filter((listing) => listing.status !== 'DELETED')
   }
 
   getFavorites(): string[] {
@@ -81,6 +81,24 @@ export class MarketplaceService {
       throw new Error('Vui lòng nhập lý do từ chối tin đăng.')
     }
     const nextListings = this.listings.map((listing) => listing.id === id ? listing.withStatus(status, reviewReason?.trim()) : listing)
+    this.persistListings(nextListings)
+    this.listings = nextListings
+  }
+
+  deleteOwnListing(id: string): void {
+    const listing = this.listings.find((item) => item.id === id)
+    if (!listing) throw new Error('Không tìm thấy tin đăng.')
+    if (listing.status === 'REJECTED') {
+      const nextListings = this.listings.filter((item) => item.id !== id)
+      this.persistListings(nextListings)
+      this.listings = nextListings
+      return
+    }
+    if (listing.status !== 'HIDDEN' && listing.status !== 'SOLD') {
+      throw new Error('Chỉ có thể xóa tin đã ẩn, đã bán hoặc bị từ chối.')
+    }
+
+    const nextListings = this.listings.map((item) => item.id === id ? item.withStatus('DELETED') : item)
     this.persistListings(nextListings)
     this.listings = nextListings
   }

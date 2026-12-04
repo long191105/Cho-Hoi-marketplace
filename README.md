@@ -27,7 +27,19 @@ Nhóm có thể dùng chung database PostgreSQL trên Neon khi chạy ứng dụ
 
 `DB_URL` mặc định dùng SSL (`sslmode=require`). Nếu muốn dùng PostgreSQL local thay vì Neon, đổi `DB_URL`, `DB_USERNAME` và `DB_PASSWORD` trong `.env`. File `.env` đã được Git bỏ qua; chỉ commit `.env.example`, không commit thông tin đăng nhập.
 
-Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-auto=update`), nhưng không cập nhật các CHECK constraint đã tồn tại. Các thay đổi constraint cần chạy migration tương ứng trong `backend/demo/src/main/resources/db/migration`; Flyway hiện tắt mặc định (`FLYWAY_ENABLED=false`). Vì database được chia sẻ, thay đổi schema có thể ảnh hưởng các thành viên khác; không dùng database này cho dữ liệu production.
+Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-auto=update`), nhưng không cập nhật các CHECK constraint đã tồn tại. Các thay đổi constraint cần chạy migration tương ứng trong `backend/demo/src/main/resources/db/migration`; Flyway hiện tắt mặc định (`FLYWAY_ENABLED=false`). Để bật đầy đủ luồng điều tra báo cáo vi phạm, cần áp dụng migration `V24__ensure_user_report_workflow_constraints.sql` vào database trước khi dùng các trạng thái điều tra. Vì database được chia sẻ, thay đổi schema có thể ảnh hưởng các thành viên khác; không dùng database này cho dữ liệu production.
+
+Connection pool Hikari chủ động tái tạo kết nối sau 4 phút và ping kết nối nhàn rỗi mỗi 2 phút để giảm lỗi kết nối PostgreSQL bị đóng khi idle. Có thể cấu hình qua `DB_MAX_LIFETIME_MS` và `DB_KEEPALIVE_TIME_MS`; thời gian keepalive phải nhỏ hơn max lifetime.
+
+Sau thay đổi hội thoại theo cặp người dùng, migration `V26__ensure_chat_canonical_user_columns.sql` phải được áp dụng để tạo và đồng bộ `chat_conversations.user_1_id`, `chat_conversations.user_2_id`. Nếu chạy Flyway, đặt `FLYWAY_ENABLED=true`; nếu không, áp dụng migration thủ công bằng công cụ PostgreSQL trước khi khởi động phiên bản mới.
+
+Migration `V27__add_seller_contact_approval.sql` thêm `chat_conversations.seller_contact_approved`. Migration `V29__require_explicit_seller_contact_approval.sql` thu hồi trạng thái duyệt được suy ra từ dữ liệu chat cũ; sau khi áp dụng, mọi người bán cần bấm xác nhận lại trước khi người mua tiếp tục nhắn, gọi hoặc xem số điện thoại. V29 cũng thu hồi các xác nhận đang có nên chỉ áp dụng khi đã thống nhất buộc xác nhận lại. Flyway tắt mặc định; hãy áp dụng các migration theo thứ tự trên PostgreSQL trước khi triển khai phiên bản mới.
+
+Migration `V30__scope_chat_conversations_to_listing.sql` thay ràng buộc duy nhất của chat từ cặp người dùng sang tin đăng và người mua, để mỗi sản phẩm có đoạn chat và hạn mức tin nhắn riêng. Migration có thể chạy lại nếu constraint đã được Hibernate tạo trước đó. Nếu Flyway tắt, áp dụng migration này trên PostgreSQL trước khi khởi động phiên bản mới.
+
+Để gửi ảnh/video trong chat, cần áp dụng migration `V21__add_chat_media_messages.sql`; migration này cho phép các loại tin IMAGE/VIDEO trong cơ sở dữ liệu. Nếu Flyway vẫn tắt, hãy chạy migration trên PostgreSQL trước khi dùng chức năng. Frontend cũng cần `VITE_CLOUDINARY_CLOUD_NAME` và `VITE_CLOUDINARY_UPLOAD_PRESET`; tham khảo `frontend/.env.example` và đặt các biến trong `.env` ở thư mục gốc (Vite được cấu hình đọc biến từ thư mục này).
+
+Migration `V28__relate_listings_to_categories.sql` liên kết tin đăng với `categories` bằng khóa ngoại, tự ánh xạ dữ liệu danh mục cũ và bỏ cột tên danh mục dư thừa. Cần áp dụng migration này trước khi chạy phiên bản mới; API vẫn trả danh mục dưới dạng tên như trước.
 
 ## Cấu hình xác minh email đăng ký
 
@@ -36,6 +48,10 @@ Khi backend khởi động, Hibernate cập nhật schema tự động (`ddl-aut
 1. Tạo Brevo API key và xác minh địa chỉ người gửi trong Brevo.
 2. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL` (địa chỉ đã xác minh) và tùy chọn `BREVO_FROM_NAME` trong `.env` hoặc biến môi trường Render. Không commit API key.
 3. Khởi động lại/redeploy backend. Nếu Brevo chưa được cấu hình, đăng ký sẽ báo lỗi cấu hình gửi email; các API khác vẫn dùng được.
+
+## Tạo mô tả tin đăng bằng AI
+
+Đặt `GROQ_API_KEY` trong `.env` ở thư mục gốc khi chạy local hoặc trong biến môi trường của backend khi triển khai. Khóa chỉ được backend Spring đọc; không đặt khóa này trong biến `VITE_` hoặc mã frontend. Endpoint `POST /api/generate-description` yêu cầu đăng nhập và gọi Groq Chat Completions với model `openai/gpt-oss-20b`. Nếu chưa cấu hình khóa hoặc Groq không khả dụng/vượt hạn mức, endpoint trả lỗi 503 thân thiện; các tính năng khác vẫn hoạt động. Mức sử dụng model có thể phát sinh phí theo biểu giá và hạn mức tài khoản Groq.
 
 ## Chạy backend
 
@@ -81,11 +97,15 @@ Frontend trên Vercel không thể gọi backend qua `localhost`; URL đó trỏ
 3. Sau khi deploy, kiểm tra `https://<backend-render-url>/api/health`. Sao chép URL backend dạng `https://<backend-render-url>` (không thêm `/api`).
 4. Trong Vercel, mở **Settings → Environment Variables**, đặt `VITE_API_BASE_URL` thành `https://<backend-render-url>/api` cho môi trường Production, rồi redeploy frontend.
 
-Thay `<backend-render-url>` bằng hostname Render thật. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL` và tùy chọn `BREVO_FROM_NAME` trong **Environment** của backend Render. Biến frontend `VITE_API_BASE_URL` được đóng gói lúc build nên chỉ thêm biến là chưa đủ; cần deploy lại frontend.
+Thay `<backend-render-url>` bằng hostname Render thật. Cấu hình `BREVO_API_KEY`, `BREVO_FROM_EMAIL`, tùy chọn `BREVO_FROM_NAME` và `GROQ_API_KEY` trong **Environment** của backend Render. Biến frontend `VITE_API_BASE_URL` được đóng gói lúc build nên chỉ thêm biến là chưa đủ; cần deploy lại frontend.
+
+Mỗi tin đăng có đường dẫn chia sẻ dạng `https://<frontend-domain>/tin/<id>`. Quy tắc rewrite trong `frontend/vercel.json` giúp mở trực tiếp hoặc tải lại đường dẫn này vẫn trả về ứng dụng frontend; sau khi cập nhật cấu hình, hãy deploy lại frontend trên Vercel.
 
 ## Gọi thoại và video
 
-Mở một cuộc trò chuyện trong Hộp thư rồi chọn biểu tượng điện thoại hoặc camera. Cả hai người cần đăng nhập, đang mở Hộp thư và cho phép trình duyệt truy cập micro/camera; khi chạy ngoài `localhost`, frontend cần được phục vụ qua HTTPS. Người nhận đang trực tuyến sẽ thấy và nghe thông báo cuộc gọi đến; hộp gọi hiển thị trạng thái đổ chuông, đang kết nối và các nút nhận/từ chối. Tín hiệu cuộc gọi đi qua WebSocket đã xác thực, còn âm thanh/hình ảnh truyền trực tiếp giữa hai trình duyệt bằng WebRTC. Hộp thư lưu lịch sử cuộc gọi đã kết nối (kèm thời lượng) và thông báo khi cuộc gọi bị hủy, nhỡ, từ chối, người nhận bận hoặc ngoại tuyến; các thẻ có nút gọi lại. Cuộc gọi không được ghi âm/lưu trữ.
+Người mua có thể gửi tối đa 3 tin nhắn trước khi người bán xác nhận muốn liên hệ. Người bán xác nhận ngay trong hội thoại; sau đó hai bên mới có thể gọi thoại/video và người mua mới được xem số điện thoại tin nếu người bán đã cung cấp. Giới hạn được kiểm tra ở backend cho tin nhắn chữ, media và vị trí. Sau khi xác nhận, mở hội thoại rồi chọn biểu tượng điện thoại hoặc camera. Cả hai người cần đăng nhập, đang mở Hộp thư và cho phép trình duyệt truy cập micro/camera; khi chạy ngoài `localhost`, frontend cần được phục vụ qua HTTPS. Người nhận đang trực tuyến sẽ thấy và nghe thông báo cuộc gọi đến; hộp gọi hiển thị trạng thái đổ chuông, đang kết nối và các nút nhận/từ chối. Tín hiệu cuộc gọi đi qua WebSocket đã xác thực, còn âm thanh/hình ảnh truyền trực tiếp giữa hai trình duyệt bằng WebRTC. Hộp thư lưu lịch sử cuộc gọi đã kết nối (kèm thời lượng) và thông báo khi cuộc gọi bị hủy, nhỡ, từ chối, người nhận bận hoặc ngoại tuyến; các thẻ có nút gọi lại. Cuộc gọi không được ghi âm/lưu trữ.
+
+Khi người dùng đang ở trang khác hoặc chuyển sang tab khác, tin nhắn mới sẽ hiện thành thông báo gồm tên người gửi và nội dung, tự đóng sau 5 giây.
 
 Để gọi được giữa các mạng NAT/firewall khác nhau, cần cấu hình máy chủ TURN tương thích coturn trên backend: đặt `TURN_URLS` (ví dụ `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp`) và `TURN_SHARED_SECRET` khớp với `static-auth-secret` của coturn; tùy chọn `TURN_CREDENTIAL_TTL_SECONDS` mặc định là `3600`. Backend tạo thông tin xác thực TURN tạm thời cho người dùng đã đăng nhập nên không cần nhúng shared secret vào frontend. Sau khi cập nhật biến môi trường backend, deploy lại backend. Nếu chưa cấu hình TURN, cuộc gọi chỉ thử STUN và vẫn có thể không kết nối được trên một số mạng.
 
@@ -97,7 +117,7 @@ Với Metered, có thể đặt `TURN_URLS=turn:global.relay.metered.ca:80,turn:
 - Database migration: `backend/demo/src/main/resources/db/migration`.
 - Frontend: `frontend/src/{domain,data,services,components,pages}`.
 
-API hiện hỗ trợ đăng ký/đăng nhập JWT, duyệt và tìm kiếm tin, tạo tin chờ kiểm duyệt, quản lý trạng thái tin, yêu thích, danh mục, nhắn tin và tín hiệu gọi realtime, cùng duyệt tin dành cho quản trị viên. Số điện thoại liên hệ được lưu theo từng tin và chỉ lấy qua API cần đăng nhập; hiện chưa có xác minh OTP. Báo cáo vi phạm chưa được nối backend.
+API hiện hỗ trợ đăng ký/đăng nhập JWT, duyệt và tìm kiếm tin, tạo tin chờ kiểm duyệt, quản lý trạng thái tin, yêu thích, danh mục, nhắn tin và tín hiệu gọi realtime, thông báo tin nhắn/trạng thái kiểm duyệt, báo cáo vi phạm, cùng các công cụ quản trị tin đăng, tài khoản và báo cáo. Người dùng đã đăng nhập có thể gửi báo cáo cho tin đang hiển thị; quản trị viên xem và xử lý báo cáo trong cơ sở dữ liệu. Thông báo được lưu và cập nhật trong trung tâm thông báo. Số điện thoại liên hệ là tùy chọn khi đăng tin; người mua chỉ xem được số sau khi người bán xác nhận liên hệ (người bán vẫn xem được số trong tin của mình).
 
 ## 4. Kiểm thử & đánh giá
 
@@ -129,19 +149,19 @@ Các kịch bản **TC** bên dưới dùng cho kiểm thử chấp nhận thủ
 | AUTH-06 | Xác thực | Gửi lại OTP liên tiếp trong thời gian chờ hoặc nhập sai quá số lần cho phép; thao tác bị giới hạn theo chính sách. |
 | LIST-01 | Tin đăng | Mở trang khám phá khi chưa đăng nhập; tin đang hoạt động hiển thị, tin chờ duyệt/đã ẩn/đã bán không xuất hiện trong danh sách công khai. |
 | LIST-02 | Tin đăng | Tìm tin theo từ khóa, danh mục và địa điểm; kết quả phù hợp bộ lọc đã chọn. |
-| LIST-03 | Tin đăng | Tạo tin với đủ thông tin hợp lệ và nhiều ảnh; tin được lưu chờ duyệt, ảnh bìa và thứ tự ảnh được giữ nguyên. |
-| LIST-04 | Tin đăng | Tạo tin thiếu trường bắt buộc, giá âm hoặc quá số ảnh cho phép; hệ thống báo lỗi và không tạo tin. |
+| LIST-03 | Tin đăng | Tạo tin với đủ thông tin hợp lệ, không cần số điện thoại và nhiều ảnh; tin được lưu chờ duyệt, ảnh bìa và thứ tự ảnh được giữ nguyên. |
+| LIST-04 | Tin đăng | Tạo tin thiếu trường bắt buộc (ngoại trừ số điện thoại), giá âm hoặc quá số ảnh cho phép; hệ thống báo lỗi và không tạo tin. |
 | LIST-05 | Tin đăng | Tạo tin tặng miễn phí với giá 0; tin được lưu với trạng thái tặng, không bị tính giá hoặc thương lượng. |
 | LIST-06 | Tin đăng | Lưu bản nháp, tải lại trang rồi mở lại biểu mẫu; dữ liệu nháp của đúng tài khoản được khôi phục. |
 | LIST-07 | Tin đăng | Người bán thử tự duyệt tin của mình hoặc chuyển tin sang trạng thái không hợp lệ; hệ thống từ chối và giữ nguyên trạng thái. |
-| LIST-08 | Tin đăng | Thêm/bỏ yêu thích và xem số điện thoại tin; trạng thái yêu thích được cập nhật, số điện thoại chỉ trả về cho người dùng đã đăng nhập và tin đang hoạt động. |
+| LIST-08 | Tin đăng | Thêm/bỏ yêu thích và xem số điện thoại tin; số điện thoại chỉ trả về sau khi người bán xác nhận liên hệ. |
 | CHAT-01 | Nhắn tin | Người mua mở trò chuyện từ tin đang hoạt động; cuộc trò chuyện được tạo và lần mở sau dùng lại cuộc trò chuyện đó. |
-| CHAT-02 | Nhắn tin | Gửi tin nhắn có khoảng trắng đầu/cuối; nội dung được chuẩn hóa và xuất hiện trong lịch sử hội thoại. |
+| CHAT-02 | Nhắn tin | Người mua gửi tối đa 3 tin nhắn trước khi người bán xác nhận; sau khi được xác nhận, hai bên tiếp tục nhắn tin bình thường. |
 | CHAT-03 | Nhắn tin | Gửi nội dung rỗng hoặc vượt giới hạn; hệ thống báo lỗi và không lưu tin nhắn. |
 | CHAT-04 | Nhắn tin | Tài khoản không tham gia hội thoại thử đọc/gửi tin; hệ thống từ chối và không làm lộ nội dung. |
 | CHAT-05 | Nhắn tin | Người nhận mở hội thoại có tin chưa đọc; tin được đánh dấu đã đọc và bộ đếm chưa đọc được cập nhật. |
 | CHAT-06 | Nhắn tin | Gửi vị trí có tọa độ ngoài phạm vi hoặc liên kết bản đồ không được hỗ trợ; hệ thống từ chối dữ liệu không hợp lệ. |
-| CALL-01 | Cuộc gọi | Hai người đang trực tuyến thực hiện cuộc gọi thoại và video, chấp nhận cuộc gọi và kết thúc; trạng thái cùng thời lượng được ghi vào hội thoại. |
+| CALL-01 | Cuộc gọi | Chỉ sau khi người bán xác nhận liên hệ, hai người đang trực tuyến mới thực hiện được cuộc gọi thoại/video; trạng thái và thời lượng được ghi vào hội thoại. |
 | CALL-02 | Cuộc gọi | Người nhận từ chối, đang bận hoặc ngoại tuyến; người gọi nhận đúng trạng thái và lịch sử hiển thị thông báo tương ứng. |
 | CALL-03 | Cuộc gọi | Người gọi hủy khi đang đổ chuông hoặc người nhận không phản hồi; lịch sử ghi nhận cuộc gọi đã hủy/nhỡ. |
 | CALL-04 | Cuộc gọi | Thử gọi khi trình duyệt chưa cấp quyền micro/camera hoặc đang ở mạng hạn chế; giao diện báo lỗi/kết nối phù hợp, không hiển thị cuộc gọi thành công giả. |

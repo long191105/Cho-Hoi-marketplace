@@ -22,8 +22,8 @@ import jakarta.persistence.UniqueConstraint;
 @Table(
         name = "chat_reviews",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_chat_reviews_conversation_reviewer",
-                columnNames = {"conversation_id", "reviewer_id"}))
+                name = "uk_chat_reviews_conversation_listing_reviewer",
+                columnNames = {"conversation_id", "listing_id", "reviewer_id"}))
 public class ChatReview {
 
     @Id
@@ -33,6 +33,10 @@ public class ChatReview {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "conversation_id", nullable = false)
     private ChatConversation conversation;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "listing_id", nullable = false)
+    private Listing listing;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "reviewer_id", nullable = false)
@@ -67,6 +71,7 @@ public class ChatReview {
 
     public ChatReview(
             ChatConversation conversation,
+            Listing listing,
             UserAccount reviewer,
             UserAccount reviewee,
             int rating,
@@ -74,6 +79,7 @@ public class ChatReview {
             List<String> tags,
             List<String> images) {
         this.conversation = conversation;
+        this.listing = listing;
         this.reviewer = reviewer;
         this.reviewee = reviewee;
         this.rating = rating;
@@ -89,6 +95,10 @@ public class ChatReview {
 
     public ChatConversation getConversation() {
         return conversation;
+    }
+
+    public Listing getListing() {
+        return listing;
     }
 
     public UserAccount getReviewer() {

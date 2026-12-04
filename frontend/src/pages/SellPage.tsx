@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Info, Lightbulb, Megaphone, ShieldCheck, Star, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Info, Lightbulb, Megaphone, ShieldCheck, Sparkles, Star, X } from 'lucide-react'
 import { ListingDetailPreview } from '../components/ListingDetailPreview'
 import type { ListingData } from '../domain/Listing'
-import { categories, locations } from '../data/categories'
+import { locations, type CategoryOption } from '../data/categories'
 import { SellDropdown } from '../components/SellDropdown'
-import { listLegacyDistricts, listLegacyWards, type LocationOption } from '../services/LegacyLocationApi'
-import type { ListingFormDraft } from '../services/MarketplaceApi'
+import { getProvinceWards, type LocationOption } from '../services/AdministrativeLocationApi'
+import type { GenerateDescriptionRequest, ListingFormDraft } from '../services/MarketplaceApi'
 import { uploadImagesToCloudinary } from '../services/CloudinaryUpload'
+import { formatCurrencyAmount, handleCurrencyInputChange, normalizeCurrencyAmount } from '../utils/CurrencyInput'
 import { formatImageUrl } from '../services/ImageUrl'
 
 interface SellPageProps {
+  categories: CategoryOption[]
+  restoreDraft: boolean
   onCancel: () => void
   onSubmit: (data: Omit<ListingData, 'id' | 'status' | 'views' | 'postedAt'> & { contactPhone: string }) => Promise<void> | void
   onLoadDraft: () => Promise<ListingFormDraft | null>
   onSaveDraft: (draft: ListingFormDraft) => Promise<void>
+  onGenerateDescription: (data: GenerateDescriptionRequest) => Promise<string>
   sellerName: string
 }
 
@@ -30,23 +34,22 @@ const sellSteps = [
   { id: 4, title: 'Kiểm tra & hoàn tất', description: 'Xem trước tin đăng' },
 ]
 
-export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerName }: SellPageProps) {
+export function SellPage({ categories, restoreDraft, onCancel, onSubmit, onLoadDraft, onSaveDraft, onGenerateDescription, sellerName }: SellPageProps) {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('Điện tử')
   const [price, setPrice] = useState('')
   const [condition, setCondition] = useState<'NEW' | 'USED'>('USED')
   const [description, setDescription] = useState('')
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false)
+  const [descriptionGenerationError, setDescriptionGenerationError] = useState('')
+  const [descriptionGenerationStatus, setDescriptionGenerationStatus] = useState('')
   const [location, setLocation] = useState('TP. Hồ Chí Minh')
-  const [districtCode, setDistrictCode] = useState('')
+  const [provinceCode, setProvinceCode] = useState('')
   const [wardCode, setWardCode] = useState('')
   const [detailAddress, setDetailAddress] = useState('')
-  const [districts, setDistricts] = useState<LocationOption[]>([])
   const [wards, setWards] = useState<LocationOption[]>([])
-  const [isLoadingDistricts, setIsLoadingDistricts] = useState(true)
-  const [isLoadingWards, setIsLoadingWards] = useState(false)
-  const [districtError, setDistrictError] = useState('')
-  const [wardError, setWardError] = useState('')
-  const [districtLoadAttempt, setDistrictLoadAttempt] = useState(0)
+  const [isLoadingWards, setIsLoadingWards] = useState(true)
+  const [locationError, setLocationError] = useState('')
   const [wardLoadAttempt, setWardLoadAttempt] = useState(0)
   const [phone, setPhone] = useState('')
   const [negotiable, setNegotiable] = useState(true)
@@ -56,7 +59,7 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
   const [isProcessingPhotos, setIsProcessingPhotos] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [activeStep, setActiveStep] = useState(1)
-  const [isLoadingDraft, setIsLoadingDraft] = useState(true)
+  const [isLoadingDraft, setIsLoadingDraft] = useState(restoreDraft)
   const [draftLoadAttempt, setDraftLoadAttempt] = useState(0)
   const [draftLoadError, setDraftLoadError] = useState('')
   const [draftRestored, setDraftRestored] = useState(false)
@@ -64,10 +67,9 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
   const [draftNotice, setDraftNotice] = useState('')
   const [draftSaveError, setDraftSaveError] = useState('')
   const hasResumedDraft = useRef(false)
-  const selectedDistrict = districts.find((district) => String(district.code) === districtCode)
   const selectedWard = wards.find((ward) => String(ward.code) === wardCode)
-  const baseLocation = selectedDistrict && selectedWard
-    ? `${selectedWard.name}, ${selectedDistrict.name}, ${location}`
+  const baseLocation = selectedWard
+    ? `${selectedWard.name}, ${location}`
     : ''
   const maxDetailAddressLength = Math.max(0, maxLocationLength - baseLocation.length - (baseLocation ? 2 : 0))
   const previewLocation = [detailAddress.trim(), baseLocation || location].filter(Boolean).join(', ')
@@ -81,17 +83,19 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
         : `${new Intl.NumberFormat('vi-VN').format(parsedPreviewPrice)} đ`
 
   useEffect(() => {
+    if (!restoreDraft) return
+
     let active = true
     void onLoadDraft().then((draft) => {
       if (!active || !draft) return
       setTitle(draft.title ?? '')
       setCategory(draft.category ?? 'Điện tử')
-      setPrice(draft.price ?? '')
+      setPrice(normalizeCurrencyAmount(draft.price ?? ''))
       setCondition(draft.condition ?? 'USED')
       setDescription(draft.description ?? '')
       setLocation(draft.location ?? 'TP. Hồ Chí Minh')
-      setDistrictCode(draft.districtCode ?? '')
-      setWardCode(draft.wardCode ?? '')
+      setProvinceCode(draft.provinceCode ?? '')
+      setWardCode(draft.provinceCode ? draft.wardCode ?? '' : '')
       setDetailAddress(draft.detailAddress ?? '')
       setPhone(draft.phone ?? '')
       setNegotiable(draft.negotiable ?? true)
@@ -114,7 +118,7 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
     return () => {
       active = false
     }
-  }, [onLoadDraft, draftLoadAttempt])
+  }, [onLoadDraft, draftLoadAttempt, restoreDraft])
 
   useEffect(() => {
     if (isLoadingDraft) return
@@ -143,34 +147,15 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
     const controller = new AbortController()
     let active = true
 
-    void listLegacyDistricts(location, controller.signal).then((nextDistricts) => {
-      if (active) setDistricts(nextDistricts)
-    }).catch((error: unknown) => {
-      if (!active || isAbortError(error)) return
-      console.error('Không thể tải danh sách quận/huyện.', error)
-      setDistrictError(error instanceof Error ? error.message : 'Không thể tải danh sách quận/huyện.')
-    }).finally(() => {
-      if (active) setIsLoadingDistricts(false)
-    })
-
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [location, districtLoadAttempt])
-
-  useEffect(() => {
-    if (!districtCode) return
-
-    const controller = new AbortController()
-    let active = true
-
-    void listLegacyWards(Number(districtCode), controller.signal).then((nextWards) => {
-      if (active) setWards(nextWards)
+    void getProvinceWards(location, controller.signal).then(({ province, wards: nextWards }) => {
+      if (!active) return
+      setProvinceCode(String(province.code))
+      setWards(nextWards)
+      setWardCode((current) => nextWards.some((ward) => String(ward.code) === current) ? current : '')
     }).catch((error: unknown) => {
       if (!active || isAbortError(error)) return
       console.error('Không thể tải danh sách phường/xã.', error)
-      setWardError(error instanceof Error ? error.message : 'Không thể tải danh sách phường/xã.')
+      setLocationError(error instanceof Error ? error.message : 'Không thể tải danh sách phường/xã.')
     }).finally(() => {
       if (active) setIsLoadingWards(false)
     })
@@ -179,11 +164,15 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
       active = false
       controller.abort()
     }
-  }, [districtCode, wardLoadAttempt])
+  }, [location, wardLoadAttempt])
 
   function navigateToStep(step: number) {
     setActiveStep(step)
     document.getElementById(`sell-step-${step}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function handlePriceChange(event: React.ChangeEvent<HTMLInputElement>) {
+    handleCurrencyInputChange(event, setPrice)
   }
 
   async function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -253,7 +242,7 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
         condition,
         location,
         fullLocation: previewLocation,
-        districtCode,
+        provinceCode,
         wardCode,
         detailAddress,
         phone,
@@ -291,12 +280,12 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
       setErrorMessage('Vui lòng nhập mức giá hợp lệ.')
       return
     }
-    if (!/^\d{10,11}$/.test(phone.replace(/\D/g, ''))) {
+      if (phone.trim() && !/^\d{10,11}$/.test(phone.replace(/\D/g, ''))) {
       setErrorMessage('Số điện thoại cần có 10 hoặc 11 chữ số.')
       return
     }
-    if (!selectedDistrict || !selectedWard) {
-      setErrorMessage('Vui lòng chọn đầy đủ quận/huyện và phường/xã.')
+    if (!provinceCode || !selectedWard) {
+      setErrorMessage('Vui lòng chọn đầy đủ tỉnh/thành và phường/xã.')
       return
     }
     const fullLocation = [detailAddress.trim(), baseLocation].filter(Boolean).join(', ')
@@ -324,6 +313,40 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
     } catch (error) {
       console.error('Không thể đăng tin.', error)
       setErrorMessage(error instanceof Error ? error.message : 'Đã xảy ra lỗi khi lưu tin đăng.')
+    }
+  }
+
+  async function handleGenerateDescription() {
+    setDescriptionGenerationError('')
+    setDescriptionGenerationStatus('')
+    if (!title.trim()) {
+      setDescriptionGenerationError('Vui lòng nhập tiêu đề tin trước khi tạo mô tả.')
+      return
+    }
+
+    setIsGeneratingDescription(true)
+    try {
+      const generatedDescription = await onGenerateDescription({
+        title: title.trim(),
+        category,
+        price: giveaway ? 0 : price.trim() ? Number(price) : null,
+        location: previewLocation,
+        attributes: {
+          condition: condition === 'NEW' ? 'Mới' : 'Đã sử dụng',
+          listingType: giveaway ? 'Tặng miễn phí' : 'Bán',
+          negotiable: negotiable && !giveaway ? 'Có thể thương lượng' : 'Không thương lượng',
+        },
+      })
+      if (!generatedDescription.trim()) {
+        throw new Error('Trợ lý AI chưa trả về nội dung mô tả. Vui lòng thử lại.')
+      }
+      setDescription(generatedDescription.trim())
+      setDescriptionGenerationStatus('Mô tả đã được tạo. Hãy kiểm tra và chỉnh sửa trước khi đăng tin.')
+    } catch (error) {
+      console.error('Không thể tạo mô tả bằng AI.', error)
+      setDescriptionGenerationError(error instanceof Error ? error.message : 'Không thể tạo mô tả lúc này. Vui lòng thử lại.')
+    } finally {
+      setIsGeneratingDescription(false)
     }
   }
 
@@ -360,7 +383,7 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
             <div className="form-section-heading"><span className="form-step">1</span><div><h2>Thông tin cơ bản</h2><p>Giúp người mua nhận biết món đồ của bạn.</p></div></div>
             <div className="form-grid">
               <SellDropdown id="listing-category" label="Danh mục sản phẩm" value={category} options={categories.map((item) => ({ value: item.name, label: item.name }))} required onChange={setCategory} />
-              <label>Tiêu đề tin <input required minLength={10} maxLength={150} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ví dụ: iPhone 13 128GB còn bảo hành" /><small>{title.length}/150 ký tự</small></label>
+              <label>Tiêu đề tin <input required minLength={10} maxLength={150} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ví dụ: iPhone 13 128GB còn bảo hành" /><small>Nêu tên sản phẩm, thương hiệu hoặc mẫu mã; tối thiểu 10 ký tự.</small></label>
             </div>
             <div className="sell-field-block">
               <div className="sell-field-heading"><strong>Hình ảnh sản phẩm</strong><span>Tối đa 10 ảnh, 5 MB mỗi ảnh</span></div>
@@ -379,7 +402,20 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
                 <small className="upload-photo-count">{photos.length}/10 ảnh · Nhấn ảnh nhỏ để chọn ảnh bìa</small>
               </div>
             </div>
-            <label className="form-full-label">Mô tả chi tiết <textarea required minLength={20} maxLength={2000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Mô tả tình trạng, đặc điểm nổi bật và lý do bạn muốn nhượng lại..." /><small>{description.length}/2000 ký tự</small></label>
+            <div className="sell-description-field">
+              <label className="form-full-label" htmlFor="listing-description">Mô tả chi tiết
+                <textarea id="listing-description" required minLength={20} maxLength={2000} rows={5} value={description} onChange={(event) => { setDescription(event.target.value); setDescriptionGenerationStatus('') }} placeholder="Mô tả tình trạng, đặc điểm nổi bật và lý do bạn muốn nhượng lại..." />
+              </label>
+              <div className="sell-description-actions">
+                <small>Ghi tình trạng, đặc điểm, phụ kiện đi kèm và lưu ý cho người mua; tối thiểu 20 ký tự.</small>
+                <button className="button-secondary ai-description-button" type="button" disabled={isLoadingDraft || isGeneratingDescription} aria-busy={isGeneratingDescription} onClick={() => void handleGenerateDescription()}>
+                  {isGeneratingDescription ? <span className="ai-description-spinner" aria-hidden="true" /> : <Sparkles size={15} />}
+                  {isGeneratingDescription ? 'Đang tạo mô tả...' : '🤖 AI gợi ý mô tả'}
+                </button>
+              </div>
+              {descriptionGenerationStatus && <p className="ai-description-status" role="status">{descriptionGenerationStatus}</p>}
+              {descriptionGenerationError && <p className="form-error ai-description-error" role="alert">{descriptionGenerationError}</p>}
+            </div>
           </section>
           <section className="form-section sell-step-section" id="sell-step-2" data-sell-step="2">
             <div className="form-section-heading"><span className="form-step">2</span><div><h2>Chi tiết sản phẩm</h2><p>Thông tin rõ ràng giúp người mua dễ quyết định.</p></div></div>
@@ -388,7 +424,7 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
               <button type="button" className={giveaway ? 'listing-type-choice-active' : ''} aria-pressed={giveaway} onClick={() => setGiveaway(true)}>Tặng miễn phí</button>
             </div>
             <div className="form-grid form-grid-two">
-              <label>Giá bán (đ) <input required={!giveaway} type="number" min="0" disabled={giveaway} value={giveaway ? '0' : price} onChange={(event) => setPrice(event.target.value)} placeholder={giveaway ? 'Món đồ sẽ được tặng miễn phí' : 'Nhập giá bạn mong muốn'} />{giveaway && <small>Món đồ được tặng, không thu phí.</small>}</label>
+              <label>Giá bán (đ) <input required={!giveaway} type="text" inputMode="numeric" disabled={giveaway} value={giveaway ? '0' : formatCurrencyAmount(price)} onChange={handlePriceChange} placeholder={giveaway ? 'Món đồ sẽ được tặng miễn phí' : 'Nhập giá bạn mong muốn'} /><small>{giveaway ? 'Đã chọn tặng miễn phí; không cần nhập giá.' : 'Nhập giá bằng số; dấu chấm phân cách hàng nghìn sẽ tự thêm.'}</small></label>
               <SellDropdown id="listing-condition" label="Tình trạng" value={condition} options={[{ value: 'USED', label: 'Đã sử dụng' }, { value: 'NEW', label: 'Mới' }]} required onChange={(value) => { if (value === 'USED' || value === 'NEW') setCondition(value) }} />
             </div>
             <label className="checkbox-label"><input type="checkbox" checked={negotiable} onChange={(event) => setNegotiable(event.target.checked)} /> Có thể thương lượng giá</label>
@@ -396,20 +432,18 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
           <section className="form-section sell-step-section" id="sell-step-3" data-sell-step="3">
             <div className="form-section-heading"><span className="form-step">3</span><div><h2>Khu vực & liên hệ</h2><p>Chọn địa điểm để người mua gần bạn dễ tìm thấy tin đăng.</p></div></div>
             <div className="form-grid form-grid-two">
-              <SellDropdown id="listing-province" label="Tỉnh / thành phố" value={location} options={locations.filter((item) => item !== 'Toàn quốc').map((item) => ({ value: item, label: item }))} required onChange={(value) => { setLocation(value); setDistricts([]); setWards([]); setDistrictCode(''); setWardCode(''); setDistrictError(''); setWardError(''); setIsLoadingDistricts(true); setIsLoadingWards(false) }} />
-              <SellDropdown id="listing-district" label="Quận / huyện" value={districtCode} options={districts.map((district) => ({ value: String(district.code), label: district.name }))} placeholder={isLoadingDistricts ? 'Đang tải quận/huyện...' : 'Chọn quận/huyện'} disabled={isLoadingDistricts || districts.length === 0} required onChange={(value) => { setDistrictCode(value); setWards([]); setWardCode(''); setWardError(''); setIsLoadingWards(Boolean(value)) }} />
-              <SellDropdown id="listing-ward" label="Phường / xã" value={wardCode} options={wards.map((ward) => ({ value: String(ward.code), label: ward.name }))} placeholder={isLoadingWards ? 'Đang tải phường/xã...' : 'Chọn phường/xã'} disabled={!districtCode || isLoadingWards || wards.length === 0} required onChange={setWardCode} />
-              <label>Số điện thoại liên hệ <input required inputMode="tel" maxLength={50} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="09xx xxx xxx" /></label>
+              <SellDropdown id="listing-province" label="Tỉnh / thành phố" value={location} options={locations.filter((item) => item !== 'Toàn quốc').map((item) => ({ value: item, label: item }))} required onChange={(value) => { setLocation(value); setProvinceCode(''); setWards([]); setWardCode(''); setLocationError(''); setIsLoadingWards(true) }} />
+              <SellDropdown id="listing-ward" label="Phường / xã" value={wardCode} options={wards.map((ward) => ({ value: String(ward.code), label: ward.name }))} placeholder={isLoadingWards ? 'Đang tải phường/xã...' : 'Chọn phường/xã'} disabled={isLoadingWards || wards.length === 0} required onChange={setWardCode} />
+              <label>Số điện thoại liên hệ (không bắt buộc) <input inputMode="tel" maxLength={50} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Có thể bỏ trống để bảo mật thông tin" /><small>Bạn có thể không cung cấp số điện thoại; hãy trao đổi qua chat.</small></label>
             </div>
-            <label className="form-full-label">Địa chỉ chi tiết (không bắt buộc) <textarea rows={2} maxLength={maxDetailAddressLength} value={detailAddress} onChange={(event) => setDetailAddress(event.target.value)} placeholder="Tên đường, khu dân cư, tòa nhà..." /><small>{detailAddress.length}/{maxDetailAddressLength} ký tự · Không cần cung cấp số nhà nếu bạn không muốn chia sẻ.</small></label>
-            {districtError && <p className="form-error" role="alert">{districtError}<button type="button" onClick={() => { setDistrictError(''); setIsLoadingDistricts(true); setDistrictLoadAttempt((attempt) => attempt + 1) }}>Thử tải lại</button></p>}
-            {wardError && <p className="form-error" role="alert">{wardError}<button type="button" onClick={() => { setWardError(''); setIsLoadingWards(true); setWardLoadAttempt((attempt) => attempt + 1) }}>Thử tải lại</button></p>}
+            <label className="form-full-label">Địa chỉ chi tiết (không bắt buộc) <textarea rows={2} maxLength={maxDetailAddressLength} value={detailAddress} onChange={(event) => setDetailAddress(event.target.value)} placeholder="Tên đường, khu dân cư, tòa nhà..." /><small>Nhập tên đường, khu dân cư hoặc tòa nhà; phường/xã và tỉnh/thành đã được chọn riêng. Có thể bỏ trống.</small></label>
+            {locationError && <p className="form-error" role="alert">{locationError}<button type="button" onClick={() => { setLocationError(''); setIsLoadingWards(true); setWardLoadAttempt((attempt) => attempt + 1) }}>Thử tải lại</button></p>}
           </section>
           <section className="form-section sell-step-section" id="sell-step-4" data-sell-step="4">
             <div className="form-section-heading"><span className="form-step">4</span><div><h2>Kiểm tra & hoàn tất</h2><p>Tin đăng sẽ được kiểm duyệt trước khi hiển thị công khai.</p></div></div>
             <div className="review-notice"><Info size={17} /><span>Hãy xem lại cách tin xuất hiện trước khi gửi. Tin đăng sẽ được kiểm duyệt trước khi hiển thị công khai.</span></div>
             <div className="listing-preview-panel">
-              <div className="listing-preview-heading"><div><strong>Bản xem trước chi tiết tin đăng</strong><span>Kiểm tra hình ảnh, mô tả, khu vực và thông tin liên hệ</span></div><span className="listing-preview-badge">XEM TRƯỚC</span></div>
+              <div className="listing-preview-heading"><div><strong>Bản xem trước chi tiết tin đăng</strong><span>Kiểm tra hình ảnh, mô tả, khu vực và thông tin liên hệ</span></div></div>
               <ListingDetailPreview
                 key={coverPhotoId ?? 'no-cover'}
                 title={title.trim() || 'Tiêu đề tin của bạn'}
@@ -458,3 +492,4 @@ export function SellPage({ onCancel, onSubmit, onLoadDraft, onSaveDraft, sellerN
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
+
